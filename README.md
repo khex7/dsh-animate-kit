@@ -26,13 +26,19 @@ This is an early toolkit, not a complete animation authoring plugin. It pairs wi
 
 ## Install
 
+### From npm
+
+Ask DSH's plugin manager to install the bundle target `dsh-animate-kit` from the npm registry. Published versions let DSH show update availability here and update by replacing the local package version.
+
+### From a local checkout
+
 ```powershell
 git clone https://github.com/khex7/dsh-animate-kit.git
 cd dsh-animate-kit
 pnpm install --ignore-scripts
 ```
 
-Then use **Plugins → Add plugin** in DSH Desktop and select the cloned folder, or call the bundle installer with this directory as `target`. The four tools are available to new turns after installation. The runtime dependencies are `@xmldom/xmldom` and `pngjs`.
+Then use **Plugins → Add plugin** in DSH Desktop and select the cloned folder, or call the bundle installer with this directory as `target`. Local-directory installs are not auto-updated; reinstall or replace the folder to pick up a newer release. The four tools are available to new turns after installation. Runtime dependencies are `@xmldom/xmldom` and `pngjs`.
 
 ## XFL bone workflow
 
