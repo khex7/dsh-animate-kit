@@ -1,0 +1,7 @@
+node_modules/
+.pnpm-store/
+test-output/
+captures/
+*.log
+.DS_Store
+Thumbs.db

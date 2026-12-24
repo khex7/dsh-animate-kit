@@ -1,0 +1,50 @@
+{
+  "name": "@local/dsh-animate-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Inspect Animate 2020 XFL bone rigs and create a new XFL with a rotated joint subtree.",
+  "license": "MIT",
+  "homepage": "https://github.com/khex7/dsh-animate-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khex7/dsh-animate-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/khex7/dsh-animate-kit/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "animate",
+    "xfl",
+    "bone-rigging",
+    "animation"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

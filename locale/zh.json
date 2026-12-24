@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Animate XFL 骨骼工具",
+    "description": "读取 Animate 2020 XFL 里的 IK 骨骼链，并创建旋转关节子树的新 XFL 修订；源文件不改。"
+  }
+}

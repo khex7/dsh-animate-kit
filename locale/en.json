@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Animate XFL bone kit",
+    "description": "Inspect IK bone chains in Animate 2020 XFL files and create a new XFL revision with a rotated joint subtree without modifying the source."
+  }
+}
