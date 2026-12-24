@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-animate-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Inspect Animate 2020 XFL bone rigs and create a new XFL with a rotated joint subtree.",
+  "description": "Animate 2020 workflow tools for DeepSeek Harness: inspect and rotate XFL bone subtrees, build frame contact sheets, and compare current frames with references.",
   "license": "MIT",
   "homepage": "https://github.com/khex7/dsh-animate-kit#readme",
   "repository": {
@@ -19,7 +19,9 @@
     "animate",
     "xfl",
     "bone-rigging",
-    "animation"
+    "animation",
+    "contact-sheet",
+    "visual-qa"
   ],
   "exports": {
     ".": "./index.js",
@@ -37,7 +39,8 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@xmldom/xmldom": "^0.9.12"
+    "@xmldom/xmldom": "^0.9.12",
+    "pngjs": "7.0.0"
   },
   "engines": {
     "dsh": "^0.3.0-rc.3"

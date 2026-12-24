@@ -1,55 +1,49 @@
 # dsh-animate-kit
 
-Unofficial DeepSeek Harness (DSH) bundle for Animate 2020 XFL bone workflows — inspect IK chains and create a new XFL revision by rotating a joint subtree.
+Unofficial DeepSeek Harness (DSH) bundle for Animate 2020 workflows — inspect and rotate XFL bone subtrees, build frame contact sheets, and compare captured frames with references.
 
 > Not affiliated with or endorsed by Adobe. Animate is a trademark of Adobe.
 
 ## What it does
 
-v0.1 adds two model-facing tools to DeepSeek Harness:
+v0.2.0 provides four model-facing tools to DeepSeek Harness:
 
 | Tool | Purpose |
 |---|---|
 | `an_xfl_inspect` | Read-only view of IK pose layers, joint chains, bound symbol instances, rotation constraints, State values and per-frame angle samples in an uncompressed XFL. |
 | `an_xfl_rotate_joint` | Copy an XFL to a new output folder and rotate one IK joint's whole subtree. The source XFL is never modified. |
+| `an_contact_sheet` | Compose a list of captured frame PNGs into a labeled PNG contact sheet for fast visual review. |
+| `an_compare_frames` | Compare reference/current PNG pairs pixel-by-pixel; write a REFERENCE / CURRENT / DIFFERENCE sheet and a `.metrics.json` report. |
 
-This is the first slice of a wider Animate collaboration toolkit. It covers XFL bone inspection and revision-safe joint editing only; it is not a general Animate authoring plugin, a character-design tool, or an IK solver.
+This is an early toolkit, not a complete animation authoring plugin. It pairs with an MCP server such as [animate-mcp](https://github.com/gekkyo/animate-mcp) for document control and frame capture; the QA tools operate on the PNG files that `capture_frame` returns.
 
 ## Requirements
 
-- An uncompressed **Animate 2020 XFL** folder. In Animate: File → Save As → uncompressed XFL. FLA files are not read directly.
+- For XFL tools: an **uncompressed Animate 2020 XFL** folder (File → Save As → uncompressed XFL). FLA files are not read directly.
+- For QA tools: PNG frame files, for example the paths returned by animate-mcp's `capture_frame` (up to 24 frames per call; concatenate multiple batches for a longer shot).
 - DSH `0.3.0-rc.3` or a compatible newer release.
-- Node.js 20+ when running the tests or installing dependencies outside DSH.
+- Node.js 20+ when running tests or installing dependencies outside DSH.
 
 ## Install
 
-1. Clone this repository and install its one runtime dependency:
+```powershell
+git clone https://github.com/khex7/dsh-animate-kit.git
+cd dsh-animate-kit
+pnpm install --ignore-scripts
+```
 
-   ```powershell
-   git clone https://github.com/khex7/dsh-animate-kit.git
-   cd dsh-animate-kit
-   pnpm install --ignore-scripts
-   ```
+Then use **Plugins → Add plugin** in DSH Desktop and select the cloned folder, or call the bundle installer with this directory as `target`. The four tools are available to new turns after installation. The runtime dependencies are `@xmldom/xmldom` and `pngjs`.
 
-2. In DSH Desktop, use **Plugins → Add plugin** and point it at the cloned folder, or call the bundle installer with this directory as `target`.
-3. After installation the tools `an_xfl_inspect` and `an_xfl_rotate_joint` are available to new turns.
+## XFL bone workflow
 
-## Typical flow
-
-1. In Animate 2020, save the FLA as an uncompressed XFL.
-2. Call `an_xfl_inspect` with the XFL folder path (or its `DOMDocument.xml` / `.xfl` marker file).
+1. In Animate 2020, save the FLA as an uncompressed XFL folder.
+2. Call `an_xfl_inspect` with the XFL folder, its `DOMDocument.xml`, or its `.xfl` marker file.
 3. Call `an_xfl_rotate_joint` with the `layer` and `node` names returned by inspection.
-4. Open `openPath` from the result in Animate 2020. Animate recalculates and displays the edited pose. Save there if you want the recalculated matrices written back.
+4. Open `openPath` from the result in Animate 2020. Animate recalculates and displays the edited pose; save there if you want the recalculated matrices written back.
 
 ### `an_xfl_inspect`
 
-Returns:
-
-- XFL version, frame rate, timeline, layer list and frame counts;
-- each IK armature's layer, tree name, pose locations, duration and joint count;
-- nested joint data: `boneName`, `referenceID`, bound `libraryItemName`, State angles, angle samples and rotation constraints.
-
-Optional `includeArrays: true` also returns raw `xArray` / `yArray`. If the XFL root omits default width/height, those fields are `null`.
+Returns XFL version/frame rate/timeline/layers, each IK armature, and nested joint data (`boneName`, `referenceID`, bound `libraryItemName`, State angles, angle samples, rotation constraints). `includeArrays: true` also returns raw `xArray` / `yArray`. Width/height are `null` when the XFL root omits the defaults.
 
 ### `an_xfl_rotate_joint`
 
@@ -57,60 +51,87 @@ Optional `includeArrays: true` also returns raw `xArray` / `yArray`. If the XFL 
 |---|---|
 | `source` | Source XFL path. Never modified. |
 | `output` | New XFL folder path. Must not exist. A versioned name is recommended. |
-| `layer` | IK pose layer name, for example `骨架_35`. |
-| `node` | Joint name, for example `ikNode_96`. |
-| `rotationRad` | Constant delta in radians, applied to every `angleArray` sample. Use either this or `rotationRadSeries`. |
+| `layer` | IK pose layer name, e.g. `骨架_35`. |
+| `node` | Joint name, e.g. `ikNode_96`. |
+| `rotationRad` | Constant delta in radians applied to every `angleArray` sample. Use this or `rotationRadSeries`. |
 | `rotationRadSeries` | One delta per sample; length must equal the joint's `angleArray` length. |
 | `includeInitialPose` | Default `true`: also apply the first sample's delta to frame-1 `DOMSymbolInstance` base matrices. Set `false` to leave the first pose untouched, or put `0` first in a series. |
 
-What it edits:
+It edits the target and descendant `angleArray`, rotates descendant `xArray`/`yArray` about the target pivot per sample, updates the target's State angles by `poseLocations`, and optionally rotates the subtree's base matrices. The source tree is copied before writing; existing output is refused; the `.xfl` marker in the copy is renamed to match its folder.
 
-- target `angleArray` and the `angleArray` of every descendant;
-- descendant `xArray` / `yArray`, rotated about the target joint's pivot per sample;
-- target `State.angle` values, using the frame's `poseLocations`;
-- when `includeInitialPose` applies, the subtree's frame-1 `DOMSymbolInstance` base `matrix`.
+## Frame QA workflow
 
-The source tree is copied to a new folder before writing. Existing output is refused. The `.xfl` marker in the copy is renamed to match the new folder name.
+Call `mcp__animate__execute_write` with `capture_frame` first, then pass the returned `path` values to these tools:
+
+```text
+an_contact_sheet({ paths: [frame1.png, frame5.png, ...], output: ".../sheet.png", columns: 4, tileWidth: 320 })
+
+an_compare_frames({
+  pairs: [
+    { reference: ".../ref/5.png", current: ".../current/5.png", label: "F5" }
+  ],
+  output: ".../compare.png",
+  tolerance: 8
+})
+```
+
+### `an_contact_sheet`
+
+- Up to 64 PNG paths; default columns = min(4, count), `tileWidth` = 320 (96–1024).
+- Optional `labels` must match `paths`; otherwise a leading filename number becomes `F5` or the fallback is `F1`, `F2`, …
+- Images are letterboxed in white tiles on a dark sheet. Labels are rendered with a built-in pixel font (ASCII); non-ASCII label characters appear as `?`.
+- `overwrite` defaults to `false`; an existing output causes an error.
+
+### `an_compare_frames`
+
+- `pairs` is an array of `{ reference, current, label? }` (1–48 pairs).
+- All images are first flattened onto white. A pixel is counted as changed when its largest RGB channel difference is **strictly greater than** `tolerance` (default 8).
+- Returned metrics per pair: `mae` (0–255 scale, averaged over RGB channels), `rmse`, `peakChannelDiff`, `changedPixels`, `changedPercent`, `changedBoundingBox` (`{left,top,right,bottom}` or `null`), and `identical`.
+- The sheet is laid out as REFERENCE / CURRENT / DIFFERENCE for each pair; the diff tile marks changed pixels red and dims sub-tolerance differences.
+- A report is written beside the sheet as `<output name>.metrics.json` (for `compare.png`, `compare.metrics.json`) with summary `allWithinTolerance`, `maxMae`, `maxChangedPercent`, `averageMae` and `sizeMismatchCount`.
+- Dimension-mismatched pairs are not resized; they are reported with `error: "dimension-mismatch"` and included in the sheet as placeholders. `allWithinTolerance` means every pair had zero changed pixels; it is **not** proof of artistic quality.
+- `overwrite` defaults to `false` for both the sheet and its report.
 
 ## Verified behaviour
 
 The implementation was developed against an Animate 2020 XFL exported from a symbol-bone rig:
 
 - `an_xfl_inspect` read two armature chains, joint constraints, State values and angle samples.
-- A hand-subtree rotation and a graded per-sample hand angle curve were both recalculated and rendered by Animate 2020.
+- A hand-subtree rotation and a graded per-sample hand angle curve were recalculated and rendered by Animate 2020.
 - A shoulder-subtree rotation made the whole arm and its attached dot follow.
 - A revision produced by the registered `an_xfl_rotate_joint` tool matched the earlier validated revision on four captured frames (PNG SHA-256 identical), shown in Animate 2020.
+- v0.2 QA was exercised on those real captured frames: contact-sheet composition and reference-vs-current comparison produced the PNG sheets and metrics report described above.
 
-The sample FLA, extracted frames and experiment notes are **not** in this repository because their redistribution rights were not established. Development evidence stays in the author's local workspace.
+The sample FLA, extracted frames and experiment notes are **not** in this repository because their redistribution rights were not established. The test suite builds synthetic XFL/PNG fixtures.
 
-## Limits (v0.1)
+## Limits (v0.2)
 
-- Requires uncompressed XFL; `.fla` is not read directly.
-- Only `animationType="IK pose"` armatures are handled, and the named layer must contain exactly one `IKTree`.
-- Tested end-to-end on only one symbol-bone sample. Other rigs may use different structures; inspect first.
-- This directly edits forward angle/position caches in XFL. It is not a public JSFL bone API and does not solve IK targets. You cannot give it a wrist target and expect automatic IK.
-- Rotation-constraint violations produce `warnings` but are not blocked; Animate's behaviour out of range is untested.
-- No automatic Animate open/save, no rendered-frame QA, no UI panel, no agent preset, no character design or coloring workflow.
+- XFL tools require uncompressed XFL; `.fla` is not read directly. Only `animationType="IK pose"` armatures are handled, and the named layer must contain exactly one `IKTree`. End-to-end testing covers one symbol-bone sample; inspect first for other rigs.
+- XFL editing directly changes forward angle/position caches. It is not a public JSFL bone API and does not solve IK targets. Rotation-constraint violations only produce `warnings`; Animate behaviour out of range is untested.
+- QA tools do not control Animate; they consume PNG files. They are pixel metrics and side-by-side sheets, not semantic or artistic acceptance.
+- No automatic Animate open/save, no UI panel, no agent preset, no character design or coloring workflow.
 - Not verified: reverse IK, springs, shape armatures (`ik container`), more rig shapes, complex timing, repeated open/save stability.
 
 ## Tests
 
 ```powershell
 pnpm install --ignore-scripts
-node --test test/xfl.test.mjs
+node --test test/*.test.mjs
 ```
 
-The suite builds its own small synthetic XFL fixture and does not require any sample from this machine. It covers inspection, constant and per-sample rotation, source file immutability, base-matrix updates, output collision refusal and constraint warnings.
+The suite uses a synthetic XFL fixture and PNGs generated at test time; it covers XFL inspection/rotation safety and QA sheet/metric behaviour.
 
 ## Layout
 
 ```text
-index.js          DSH Host plugin and tool definitions
-lib/xfl.js        XFL parsing, inspection, subtree-rotation logic
-test/xfl.test.mjs Node test suite (synthetic fixture)
-locale/           Plugin Manager title and description
-icon.svg          Original 36×36 icon
-cordis.patch.yml  DSH bundle patch
+index.js             DSH Host plugin and tool definitions
+lib/xfl.js           XFL parsing, inspection, subtree-rotation logic
+lib/raster.js        PNG contact sheets, reference comparison and metrics
+test/xfl.test.mjs    XFL tools tests
+test/qa.test.mjs     QA image tools tests
+locale/              Plugin Manager title and description
+icon.svg             Original 36×36 icon
+cordis.patch.yml     DSH bundle patch
 ```
 
 ## License

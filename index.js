@@ -1,4 +1,5 @@
 import { inspectXfl, rotateJoint } from './lib/xfl.js';
+import { buildContactSheet, buildCompareSheet } from './lib/raster.js';
 
 export const name = 'dsh-animate-kit';
 export const inject = ['tools'];
@@ -85,6 +86,112 @@ export const rotateTool = {
   },
 };
 
+export const contactSheetTool = {
+  name: 'an_contact_sheet',
+  description:
+    '把一组 Animate 抽帧 PNG 拼成带帧标签的 contact sheet（PNG），用于快速视觉质检或镜头总览。输入通常是 mcp__animate__capture_frame 返回的 path 列表。仅读取 PNG，不控制 Animate；透明像素会合成到白底；输出文件已存在时必须显式 overwrite:true。',
+  parameters: {
+    type: 'object',
+    properties: {
+      paths: {
+        type: 'array',
+        items: { type: 'string' },
+        minItems: 1,
+        maxItems: 64,
+        description: '要拼接的 PNG 绝对路径，按给定顺序排列；最多 64 张。',
+      },
+      output: {
+        type: 'string',
+        description: '输出 PNG 的绝对路径，父目录会自动创建；必须是 .png。',
+      },
+      columns: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 12,
+        description: '每行几张；省略时最多 4 张。',
+      },
+      tileWidth: {
+        type: 'integer',
+        minimum: 96,
+        maximum: 1024,
+        description: '每张缩略图的宽度（像素）；默认 320。',
+      },
+      labels: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '可选，与 paths 等长的标签；默认用文件名开头的帧号或 F+序号。文字以 ASCII 显示。',
+      },
+      overwrite: {
+        type: 'boolean',
+        description: '默认 false：output 已存在时拒绝写入；传 true 才覆盖。',
+      },
+    },
+    required: ['paths', 'output'],
+    additionalProperties: false,
+  },
+  output: jsonOutput,
+  isConcurrencySafe: () => true,
+  async execute(args, execution) {
+    execution?.signal?.throwIfAborted();
+    return buildContactSheet(args);
+  },
+};
+
+export const compareFramesTool = {
+  name: 'an_compare_frames',
+  description:
+    '批量逐像素对比参考帧与当前帧：返回 MAE、RMSE、变化像素数/占比/包围盒，并生成一行一对的 REFERENCE / CURRENT / DIFFERENCE 对比 PNG 及同名 .metrics.json。用于对比 Animate 抽帧与参考图或上一修订。先合成到白底再比较；尺寸不一致的对会标记 error。输出已存在时必须显式 overwrite:true。',
+  parameters: {
+    type: 'object',
+    properties: {
+      pairs: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 48,
+        items: {
+          type: 'object',
+          properties: {
+            reference: { type: 'string', description: '参考 PNG 的绝对路径。' },
+            current: { type: 'string', description: '当前帧 PNG 的绝对路径。' },
+            label: { type: 'string', description: '可选标签；默认从 reference 文件名推导帧号。' },
+          },
+          required: ['reference', 'current'],
+          additionalProperties: false,
+        },
+        description: '要对比的帧对，按给定顺序每个一行。',
+      },
+      output: {
+        type: 'string',
+        description: '对比总览 PNG 的绝对路径；metrics 报告写到同路径去掉 .png 后的 .metrics.json。',
+      },
+      tolerance: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 255,
+        description: '像素任一 RGB 通道差超过该值才算 changed；默认 8。',
+      },
+      tileWidth: {
+        type: 'integer',
+        minimum: 96,
+        maximum: 1024,
+        description: '每张对比缩略图的宽度（像素）；默认 240。',
+      },
+      overwrite: {
+        type: 'boolean',
+        description: '默认 false：output 或 metrics.json 已存在时拒绝写入；传 true 才覆盖。',
+      },
+    },
+    required: ['pairs', 'output'],
+    additionalProperties: false,
+  },
+  output: jsonOutput,
+  isConcurrencySafe: () => true,
+  async execute(args, execution) {
+    execution?.signal?.throwIfAborted();
+    return buildCompareSheet(args);
+  },
+};
+
 /**
  * Host half of @local/dsh-animate-kit.
  *
@@ -96,6 +203,8 @@ export function apply(ctx) {
     const disposers = [
       ctx.tools.register(inspectTool),
       ctx.tools.register(rotateTool),
+      ctx.tools.register(contactSheetTool),
+      ctx.tools.register(compareFramesTool),
     ];
     return () => {
       for (const dispose of disposers.reverse()) {

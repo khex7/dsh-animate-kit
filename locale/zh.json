@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Animate XFL 骨骼工具",
-    "description": "读取 Animate 2020 XFL 里的 IK 骨骼链，并创建旋转关节子树的新 XFL 修订；源文件不改。"
+    "title": "Animate 2020 工具包",
+    "description": "在 DSH 中处理 Animate 2020 文件：读取并旋转 XFL 骨骼子树（不改源文件）、拼接带标签的抽帧 contact sheet、对比参考帧与当前帧。"
   }
 }
