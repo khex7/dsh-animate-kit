@@ -1,38 +1,38 @@
 # dsh-animate-kit
 
-Unofficial DeepSeek Harness (DSH) bundle for Animate 2020 workflows — inspect and rotate XFL bone subtrees, build frame contact sheets, and compare captured frames with references.
+非官方 DeepSeek Harness（DSH）插件包，面向 Animate 2020 工作流：检查并旋转 XFL 骨骼子树、生成带标签的抽帧 contact sheet、逐像素对比参考帧与当前帧。
 
-Published on npm: [dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
+npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
-> Not affiliated with or endorsed by Adobe. Animate is a trademark of Adobe.
+> 与 Adobe 无关联，也未获其认可。Animate 是 Adobe 的商标。
 
-## What it does
+## 功能
 
-v0.2.x provides four model-facing tools to DeepSeek Harness:
+v0.2.x 提供四个面向模型的工具：
 
-| Tool | Purpose |
+| 工具 | 用途 |
 |---|---|
-| `an_xfl_inspect` | Read-only view of IK pose layers, joint chains, bound symbol instances, rotation constraints, State values and per-frame angle samples in an uncompressed XFL. |
-| `an_xfl_rotate_joint` | Copy an XFL to a new output folder and rotate one IK joint's whole subtree. The source XFL is never modified. |
-| `an_contact_sheet` | Compose a list of captured frame PNGs into a labeled PNG contact sheet for fast visual review. |
-| `an_compare_frames` | Compare reference/current PNG pairs pixel-by-pixel; write a REFERENCE / CURRENT / DIFFERENCE sheet and a `.metrics.json` report. |
+| `an_xfl_inspect` | 只读查看未压缩 XFL 中的 IK pose 层、关节链、绑定的元件实例、旋转约束、State 值和逐帧角度采样。 |
+| `an_xfl_rotate_joint` | 把 XFL 复制到新的输出文件夹，并旋转一个 IK 关节的整棵子树。源 XFL 不会被修改。 |
+| `an_contact_sheet` | 把一组抽帧 PNG 拼成带帧标签的 PNG contact sheet，方便快速做视觉检查。 |
+| `an_compare_frames` | 逐像素比较参考帧与当前帧，输出 REFERENCE / CURRENT / DIFFERENCE 对比图和 `.metrics.json` 报告。 |
 
-This is an early toolkit, not a complete animation authoring plugin. It pairs with an MCP server such as [animate-mcp](https://github.com/gekkyo/animate-mcp) for document control and frame capture; the QA tools operate on the PNG files that `capture_frame` returns.
+这是一个早期工具集，不是完整的动画制作插件。文档控制和抽帧可搭配 [animate-mcp](https://github.com/gekkyo/animate-mcp) 一类 MCP 服务使用；质检工具处理 `capture_frame` 返回的 PNG 文件。
 
-## Requirements
+## 环境要求
 
-- For XFL tools: an **uncompressed Animate 2020 XFL** folder (File → Save As → uncompressed XFL). FLA files are not read directly.
-- For QA tools: PNG frame files, for example the paths returned by animate-mcp's `capture_frame` (up to 24 frames per call; concatenate multiple batches for a longer shot).
-- DSH `0.3.0-rc.3` or a compatible newer release.
-- Node.js 20+ when running tests or installing dependencies outside DSH.
+- XFL 工具：**未压缩的 Animate 2020 XFL** 文件夹（文件 → 另存为 → 未压缩 XFL）。不直接读取 FLA。
+- 质检工具：PNG 抽帧文件，例如 animate-mcp 的 `capture_frame` 返回的路径（每次最多 24 帧；更长镜头可拼接多批）。
+- DSH `0.3.0-rc.3` 或兼容的更新版本。
+- 在 DSH 外运行测试或安装依赖时需要 Node.js 20+。
 
-## Install
+## 安装
 
-### From npm
+### 从 npm 安装
 
-Ask DSH's plugin manager to install the bundle target `dsh-animate-kit` from the npm registry. Published versions let DSH show update availability here and update by replacing the local package version.
+在 DSH 插件管理器中安装 npm 上的 bundle `dsh-animate-kit`。发布版本可让 DSH 显示更新，并通过替换本地包版本完成更新。
 
-### From a local checkout
+### 从本地源码安装
 
 ```powershell
 git clone https://github.com/khex7/dsh-animate-kit.git
@@ -40,36 +40,36 @@ cd dsh-animate-kit
 pnpm install --ignore-scripts
 ```
 
-Then use **Plugins → Add plugin** in DSH Desktop and select the cloned folder, or call the bundle installer with this directory as `target`. Local-directory installs are not auto-updated; reinstall or replace the folder to pick up a newer release. The four tools are available to new turns after installation. Runtime dependencies are `@xmldom/xmldom` and `pngjs`.
+然后在 DSH 桌面端使用 **插件 → 添加插件** 选择克隆下来的文件夹，或把这个目录作为 `target` 调用 bundle 安装器。本地目录安装不会自动更新；要获取新版本，需要重新安装或替换文件夹。安装后新回合可以使用这四个工具。运行时依赖是 `@xmldom/xmldom` 和 `pngjs`。
 
-## XFL bone workflow
+## XFL 骨骼工作流
 
-1. In Animate 2020, save the FLA as an uncompressed XFL folder.
-2. Call `an_xfl_inspect` with the XFL folder, its `DOMDocument.xml`, or its `.xfl` marker file.
-3. Call `an_xfl_rotate_joint` with the `layer` and `node` names returned by inspection.
-4. Open `openPath` from the result in Animate 2020. Animate recalculates and displays the edited pose; save there if you want the recalculated matrices written back.
+1. 在 Animate 2020 中把 FLA 另存为未压缩 XFL 文件夹。
+2. 用 XFL 文件夹、其中的 `DOMDocument.xml` 或 `.xfl` 标记文件调用 `an_xfl_inspect`。
+3. 用检查结果里的 `layer` 和 `node` 调用 `an_xfl_rotate_joint`。
+4. 在 Animate 2020 中打开结果里的 `openPath`。Animate 会重新计算并显示修改后的姿态；如果想保存重新计算后的矩阵，在 Animate 中保存。
 
 ### `an_xfl_inspect`
 
-Returns XFL version/frame rate/timeline/layers, each IK armature, and nested joint data (`boneName`, `referenceID`, bound `libraryItemName`, State angles, angle samples, rotation constraints). `includeArrays: true` also returns raw `xArray` / `yArray`. Width/height are `null` when the XFL root omits the defaults.
+返回 XFL 版本、帧率、时间轴、图层、每个 IK 骨架，以及嵌套关节数据（`boneName`、`referenceID`、绑定的 `libraryItemName`、State 角度、角度采样、旋转约束）。`includeArrays: true` 还会返回原始 `xArray` / `yArray`。XFL 根节点缺少默认宽高时，宽高为 `null`。
 
 ### `an_xfl_rotate_joint`
 
-| Parameter | Meaning |
+| 参数 | 含义 |
 |---|---|
-| `source` | Source XFL path. Never modified. |
-| `output` | New XFL folder path. Must not exist. A versioned name is recommended. |
-| `layer` | IK pose layer name, e.g. `骨架_35`. |
-| `node` | Joint name, e.g. `ikNode_96`. |
-| `rotationRad` | Constant delta in radians applied to every `angleArray` sample. Use this or `rotationRadSeries`. |
-| `rotationRadSeries` | One delta per sample; length must equal the joint's `angleArray` length. |
-| `includeInitialPose` | Default `true`: also apply the first sample's delta to frame-1 `DOMSymbolInstance` base matrices. Set `false` to leave the first pose untouched, or put `0` first in a series. |
+| `source` | 源 XFL 路径。永远不会被修改。 |
+| `output` | 新 XFL 文件夹路径。必须不存在，建议带版本号的名称。 |
+| `layer` | IK pose 层名，例如 `骨架_35`。 |
+| `node` | 关节名，例如 `ikNode_96`。 |
+| `rotationRad` | 以弧度计的角度增量，应用到每个 `angleArray` 采样。与 `rotationRadSeries` 二选一。 |
+| `rotationRadSeries` | 每个采样一个增量；长度必须等于该关节的 `angleArray` 长度。 |
+| `includeInitialPose` | 默认 `true`：把第一个采样的增量也应用到第 1 帧的 `DOMSymbolInstance` 基础矩阵。设为 `false` 可保持首帧姿态不变，或在 series 开头放 `0`。 |
 
-It edits the target and descendant `angleArray`, rotates descendant `xArray`/`yArray` about the target pivot per sample, updates the target's State angles by `poseLocations`, and optionally rotates the subtree's base matrices. The source tree is copied before writing; existing output is refused; the `.xfl` marker in the copy is renamed to match its folder.
+它会修改目标及后代的 `angleArray`，按采样围绕目标枢轴旋转后代的 `xArray` / `yArray`，按 `poseLocations` 更新目标 State 角度，并可选地旋转子树的基础矩阵。写入前会复制源目录树；已存在的输出会被拒绝；复制出来的 `.xfl` 标记会按新文件夹名重命名。
 
-## Frame QA workflow
+## 抽帧质检工作流
 
-Call `mcp__animate__execute_write` with `capture_frame` first, then pass the returned `path` values to these tools:
+先调用 `mcp__animate__execute_write` 的 `capture_frame`，再把返回的 `path` 值传给这些工具：
 
 ```text
 an_contact_sheet({ paths: [frame1.png, frame5.png, ...], output: ".../sheet.png", columns: 4, tileWidth: 320 })
@@ -85,69 +85,69 @@ an_compare_frames({
 
 ### `an_contact_sheet`
 
-- Up to 64 PNG paths; default columns = min(4, count), `tileWidth` = 320 (96–1024).
-- Optional `labels` must match `paths`; otherwise a leading filename number becomes `F5` or the fallback is `F1`, `F2`, …
-- Images are letterboxed in white tiles on a dark sheet. Labels are rendered with a built-in pixel font (ASCII); non-ASCII label characters appear as `?`.
-- `overwrite` defaults to `false`; an existing output causes an error.
+- 最多 64 个 PNG 路径；默认列数为 min(4, 数量)，`tileWidth` 默认 320（范围 96–1024）。
+- 可选的 `labels` 必须与 `paths` 等长；否则文件名开头的数字会成为 `F5`，再不然回退为 `F1`、`F2`……
+- 图片按白色 tile 居中放入深色总览。标签用内置点阵字体绘制（ASCII）；非 ASCII 标签字符显示为 `?`。
+- `overwrite` 默认 `false`；输出已存在时报错。
 
 ### `an_compare_frames`
 
-- `pairs` is an array of `{ reference, current, label? }` (1–48 pairs).
-- All images are first flattened onto white. A pixel is counted as changed when its largest RGB channel difference is **strictly greater than** `tolerance` (default 8).
-- Returned metrics per pair: `mae` (0–255 scale, averaged over RGB channels), `rmse`, `peakChannelDiff`, `changedPixels`, `changedPercent`, `changedBoundingBox` (`{left,top,right,bottom}` or `null`), and `identical`.
-- The sheet is laid out as REFERENCE / CURRENT / DIFFERENCE for each pair; the diff tile marks changed pixels red and dims sub-tolerance differences.
-- A report is written beside the sheet as `<output name>.metrics.json` (for `compare.png`, `compare.metrics.json`) with summary `allWithinTolerance`, `maxMae`, `maxChangedPercent`, `averageMae` and `sizeMismatchCount`.
-- Dimension-mismatched pairs are not resized; they are reported with `error: "dimension-mismatch"` and included in the sheet as placeholders. `allWithinTolerance` means every pair had zero changed pixels; it is **not** proof of artistic quality.
-- `overwrite` defaults to `false` for both the sheet and its report.
+- `pairs` 是 `{ reference, current, label? }` 数组（1–48 对）。
+- 所有图片会先合成到白底。任一像素的最大 RGB 通道差 **严格大于** `tolerance`（默认 8）时，计为变化像素。
+- 每对返回的指标：`mae`（0–255 尺度，按 RGB 通道平均）、`rmse`、`peakChannelDiff`、`changedPixels`、`changedPercent`、`changedBoundingBox`（`{left,top,right,bottom}` 或 `null`）与 `identical`。
+- 对比图每对占一行：REFERENCE / CURRENT / DIFFERENCE；DIFFERENCE 用红色标记变化像素，并压暗低于阈值的小差异。
+- 报告写在对比图旁边：`<output name>.metrics.json`（例如 `compare.png` 对应 `compare.metrics.json`），汇总含 `allWithinTolerance`、`maxMae`、`maxChangedPercent`、`averageMae`、`sizeMismatchCount`。
+- 尺寸不一致的对不会缩放；会以 `error: "dimension-mismatch"` 报告，并在对比图中用占位格表示。`allWithinTolerance` 只表示每对的 changedPixels 都为 0，**不代表**艺术质量合格。
+- 对比图与报告都默认不覆盖（`overwrite: false`）。
 
-## Verified behaviour
+## 已验证行为
 
-The implementation was developed against an Animate 2020 XFL exported from a symbol-bone rig:
+实现基于一个由符号骨骼绑定导出的 Animate 2020 XFL 开发：
 
-- `an_xfl_inspect` read two armature chains, joint constraints, State values and angle samples.
-- A hand-subtree rotation and a graded per-sample hand angle curve were recalculated and rendered by Animate 2020.
-- A shoulder-subtree rotation made the whole arm and its attached dot follow.
-- A revision produced by the registered `an_xfl_rotate_joint` tool matched the earlier validated revision on four captured frames (PNG SHA-256 identical), shown in Animate 2020.
-- v0.2 QA was exercised on those real captured frames: contact-sheet composition and reference-vs-current comparison produced the PNG sheets and metrics report described above.
+- `an_xfl_inspect` 读出了两条骨架链、关节约束、State 值与角度采样。
+- 手部子树旋转和逐采样渐变的手部角度曲线都经过了 Animate 2020 的重算与渲染。
+- 肩部子树旋转后，整条手臂及其连接的黑点跟着移动。
+- 注册后的 `an_xfl_rotate_joint` 生成的修订版在四个抽帧上与先前验证的修订版逐字节一致（PNG SHA-256 相同）。
+- v0.2 的质检工具在这批真实抽帧上实际运行过：contact sheet 与参考/当前对比生成了上文的 PNG 图和指标报告。
 
-The sample FLA, extracted frames and experiment notes are **not** in this repository because their redistribution rights were not established. The test suite builds synthetic XFL/PNG fixtures.
+样例 FLA、抽帧和实验记录**没有**放在本仓库中，因为其再分发权利尚未确认。测试套件使用合成 XFL 与 PNG 夹具。
 
-## Limits (v0.2)
+## 限制（v0.2）
 
-- XFL tools require uncompressed XFL; `.fla` is not read directly. Only `animationType="IK pose"` armatures are handled, and the named layer must contain exactly one `IKTree`. End-to-end testing covers one symbol-bone sample; inspect first for other rigs.
-- XFL editing directly changes forward angle/position caches. It is not a public JSFL bone API and does not solve IK targets. Rotation-constraint violations only produce `warnings`; Animate behaviour out of range is untested.
-- QA tools do not control Animate; they consume PNG files. They are pixel metrics and side-by-side sheets, not semantic or artistic acceptance.
-- No automatic Animate open/save, no UI panel, no agent preset, no character design or coloring workflow.
-- Not verified: reverse IK, springs, shape armatures (`ik container`), more rig shapes, complex timing, repeated open/save stability.
+- XFL 工具要求未压缩 XFL；不能直接读取 `.fla`。只处理 `animationType="IK pose"` 的骨架，指定的层中必须恰好有一个 `IKTree`。端到端测试只覆盖一个符号骨骼样例；其他绑定请先检查。
+- XFL 编辑直接修改正向角度/位置缓存。它不是公开的 JSFL 骨骼 API，也不解算 IK 目标。旋转约束越界只会产生 `warnings`；越界后的 Animate 行为尚未验证。
+- 质检工具不控制 Animate，只读取 PNG 文件。它们是像素指标和并排对比，不代表语义或艺术验收。
+- 不会自动开关或保存 Animate；没有 UI 面板、Agent preset、角色设计或平涂工作流。
+- 未验证：反向 IK、弹簧、形状骨架（`ik container`）、更多绑定形态、复杂时序、反复打开/保存的稳定性。
 
-## Tests
+## 测试
 
 ```powershell
 pnpm install --ignore-scripts
 node --test test/*.test.mjs
 ```
 
-The suite uses a synthetic XFL fixture and PNGs generated at test time; it covers XFL inspection/rotation safety and QA sheet/metric behaviour.
+测试套件使用合成 XFL 夹具和测试时生成的 PNG，覆盖 XFL 检查/旋转安全性，以及质检拼图与指标行为。
 
-## Publishing (maintainers)
+## 发布（维护者）
 
-Releases use npm Trusted Publishing through GitHub Actions (OIDC), not an `NPM_TOKEN` secret. The workflow is `.github/workflows/publish.yml`; it runs on `v*` tags or manual dispatch, runs the test suite, checks the tag matches `package.json`, and runs `npm publish --access public`.
+发布使用 GitHub Actions 的 npm Trusted Publishing（OIDC），不使用 `NPM_TOKEN` secret。工作流在 `.github/workflows/publish.yml`，由 `v*` tag 或手动触发；它会跑测试、校验 tag 与 `package.json` 版本一致，然后执行 `npm publish --access public`。
 
-On npmjs.com, the package's Settings → Trusted Publisher must name `khex7` / `dsh-animate-kit` / `publish.yml` and allow `npm publish` (new connections may default to stage-publish only). After that, bump `version`, commit, create a `vX.Y.Z` tag, and push the tag. DSH can then detect the new registry version.
+在 npmjs.com 的包设置里，Trusted Publisher 必须填写 `khex7` / `dsh-animate-kit` / `publish.yml`，并允许 `npm publish`（新建的连接可能默认只允许 stage publish）。之后修改 `version`、提交、创建 `vX.Y.Z` tag 并推送 tag，DSH 就能检测到新版本。
 
-## Layout
+## 目录结构
 
 ```text
-index.js             DSH Host plugin and tool definitions
-lib/xfl.js           XFL parsing, inspection, subtree-rotation logic
-lib/raster.js        PNG contact sheets, reference comparison and metrics
-test/xfl.test.mjs    XFL tools tests
-test/qa.test.mjs     QA image tools tests
-locale/              Plugin Manager title and description
-icon.svg             Original 36×36 icon
+index.js             DSH Host 插件与工具定义
+lib/xfl.js           XFL 解析、检查、子树旋转逻辑
+lib/raster.js        PNG contact sheet、参考对比与指标
+test/xfl.test.mjs    XFL 工具测试
+test/qa.test.mjs     质检图像工具测试
+locale/              插件管理器标题与描述
+icon.svg             原创 36×36 图标
 cordis.patch.yml     DSH bundle patch
 ```
 
-## License
+## 许可证
 
 [MIT](LICENSE)
