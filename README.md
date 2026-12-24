@@ -2,6 +2,8 @@
 
 Unofficial DeepSeek Harness (DSH) bundle for Animate 2020 workflows — inspect and rotate XFL bone subtrees, build frame contact sheets, and compare captured frames with references.
 
+Published on npm: [dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
+
 > Not affiliated with or endorsed by Adobe. Animate is a trademark of Adobe.
 
 ## What it does
