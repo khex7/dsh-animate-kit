@@ -1,6 +1,6 @@
 {
   "name": "dsh-animate-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Animate 2020 workflow tools for DeepSeek Harness: inspect and rotate XFL bone subtrees, build frame contact sheets, and compare current frames with references.",
   "scripts": {

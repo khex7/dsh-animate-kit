@@ -8,7 +8,7 @@ Published on npm: [dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-ki
 
 ## What it does
 
-v0.2.0 provides four model-facing tools to DeepSeek Harness:
+v0.2.x provides four model-facing tools to DeepSeek Harness:
 
 | Tool | Purpose |
 |---|---|
