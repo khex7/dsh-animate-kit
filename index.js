@@ -1,5 +1,6 @@
 import { inspectXfl, rotateJoint } from './lib/xfl.js';
 import { buildContactSheet, buildCompareSheet } from './lib/raster.js';
+import { registerEmbeddedSkill } from './lib/skill.js';
 
 export const name = 'dsh-animate-kit';
 export const inject = ['tools'];
@@ -216,4 +217,5 @@ export function apply(ctx) {
       }
     };
   });
+  registerEmbeddedSkill(ctx);
 }
