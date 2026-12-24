@@ -129,6 +129,12 @@ node --test test/*.test.mjs
 
 The suite uses a synthetic XFL fixture and PNGs generated at test time; it covers XFL inspection/rotation safety and QA sheet/metric behaviour.
 
+## Publishing (maintainers)
+
+Releases use npm Trusted Publishing through GitHub Actions (OIDC), not an `NPM_TOKEN` secret. The workflow is `.github/workflows/publish.yml`; it runs on `v*` tags or manual dispatch, runs the test suite, checks the tag matches `package.json`, and runs `npm publish --access public`.
+
+On npmjs.com, the package's Settings → Trusted Publisher must name `khex7` / `dsh-animate-kit` / `publish.yml` and allow `npm publish` (new connections may default to stage-publish only). After that, bump `version`, commit, create a `vX.Y.Z` tag, and push the tag. DSH can then detect the new registry version.
+
 ## Layout
 
 ```text

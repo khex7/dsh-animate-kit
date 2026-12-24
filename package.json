@@ -3,6 +3,10 @@
   "version": "0.2.0",
   "type": "module",
   "description": "Animate 2020 workflow tools for DeepSeek Harness: inspect and rotate XFL bone subtrees, build frame contact sheets, and compare current frames with references.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "packageManager": "pnpm@11.28.5",
   "license": "MIT",
   "homepage": "https://github.com/khex7/dsh-animate-kit#readme",
   "repository": {
