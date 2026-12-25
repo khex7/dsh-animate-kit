@@ -130,3 +130,24 @@ runner 保留原 `hero` 单角色 plan 兼容，并增加两种结构：
 `spark-01`：8 个独立 PNG（五角/十角星形爆开再收缩，每帧一个固定 symbol），24 fps，0.333 秒。全部 8 帧的 `inspect_timeline` 回读均为**一个元素、libraryItem 等于对应 `FX_Frame_0N`**；没有 tween。检查 27/27 通过，8 张真实抽帧，MP4 8 帧。总览：[v07-spark-01-contact-sheet.png](v07-spark-01-contact-sheet.png)。
 
 这里只跑了 1 个逐帧镜头（结构验证，不是 10 镜批量）；它证明序列路径和逐帧回读能工作，不代表任意逐帧手绘/任意帧数都已验证。v0.7 的通过率只能说 DUO 模板 10/10，不能把旧 batch-10 或 SPARK 混进同一个 90% 统计。
+
+## v0.8：SVG 拆件角色（watchmaker 29 件）
+
+runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆件 SVG + manifest 枢轴”：
+
+- `svgParts: { manifest, bboxes, layerPrefix }`：读 manifest 的 `parts` 顺序；用 `document.importFile(uri,true,false)` 逐张导入 SVG 为 Graphic；按 bbox 的 viewBox 坐标放在对应层。Animate 的 SVG 导入会裁到内容包围盒，直接放 `x=0,y=0` 不能还原原画。`bboxes` 是本次用 Edge `getBBox()` 测出的 `{ x, y }`，不是自动推导。
+- `partActors: [{ layer, symbolName, instanceName, pivot:{x,y}, keyframes, eases }]`：对指定部件 `convert_to_symbol`（movie clip, center）→ 用 JSFL `document.setTransformationPoint` 设共享/自定义枢轴 → 用现有 motion tween 驱动 x/y、rotation 等。若 keyframe 未给 x/y，runner 从转换后的 Animate 回读取中心坐标。设了自定义枢轴的补间，Animate 报告的 element.x/y 会随旋转移动；验收应看 `transformationPoint` 是否固定 + `motionKeyframes[].values.Rotation_Z`，不能把 element.x/y 与静帧中心直接比。
+- 29 个部件的 `edit_elements` 一次传 29 个 add op 在真实 Animate 中只正确落了 7 个后停住/错位；runner 改成一层一个 add op。这个问题说明写操作必须逐层回读。
+- SVG import_assets 仍只准 PNG/JPEG/GIF/WAV/MP3；`svgParts` 分支走 animate-mcp 的 `run_jsfl`，所以需要 animate-mcp 可用。
+
+### watchmaker-nod-01：30 帧 / 1.25 秒微表演
+
+29 件 SVG 全部导入并摆回原位置（29/29 部件回读通过），保持 P01→P29 底到顶顺序。取头部 12 个部件（P13–P24：耳、脸底、眉、眼、鼻、眼镜、左右胡须、嘴须、放大镜、鬓、帽）转成 12 个 movie clip，设**同一个颈枢轴 (450,480)**。关键帧 1/7/13/20/30：
+
+- 头部组 rotation：`0° → -3.2° → +1.6° → 0° → 0°`
+- 帽 extra：`0° → -4.2° → +2.2° → 0° → 0°`
+- ease：sineInOut ×3，尾声 linear
+
+结果：**263/263 自动检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。自动检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、位置/rest 回读、layer order、capture/contact/preview 等。没有手工时间轴编辑；一次 runner 调用（含大量 EBUSY 只读恢复）约 142 秒。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
+
+证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。

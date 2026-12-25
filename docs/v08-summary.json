@@ -1,0 +1,83 @@
+﻿{
+    "kind":  "animate-v08-validation",
+    "date":  "2026-12-26",
+    "plan":  "watchmaker-nod-01",
+    "stage":  "900x1200 @24fps",
+    "frameCount":  30,
+    "elapsedMs":  141659,
+    "svgParts":  29,
+    "movingParts":  12,
+    "sharedHeadPivot":  {
+                            "x":  450,
+                            "y":  480
+                        },
+    "checksPassed":  263,
+    "checksFailed":  0,
+    "captures":  30,
+    "preview":  {
+                    "codec_name":  "h264",
+                    "width":  900,
+                    "height":  1200,
+                    "r_frame_rate":  "24/1",
+                    "duration":  "1.250000",
+                    "nb_frames":  "30"
+                },
+    "rotationKeyframes":  {
+                              "frames":  "1,7,13,20,30",
+                              "headGroup":  "0,-3.2,1.6,0,0",
+                              "cap":  "0,-4.2,2.2,0,0"
+                          },
+    "qa":  [
+               {
+                   "label":  "original vs nod F1 rest",
+                   "mae":  2.1090805555555554,
+                   "changedPercent":  3.9066666666666667,
+                   "changedBoundingBox":  {
+                                              "left":  259,
+                                              "top":  71,
+                                              "right":  640,
+                                              "bottom":  1141
+                                          },
+                   "sizeMismatch":  null
+               },
+               {
+                   "label":  "F1 vs nod F7",
+                   "mae":  6.040502160493827,
+                   "changedPercent":  7.178518518518519,
+                   "changedBoundingBox":  {
+                                              "left":  267,
+                                              "top":  71,
+                                              "right":  606,
+                                              "bottom":  522
+                                          },
+                   "sizeMismatch":  null
+               },
+               {
+                   "label":  "F1 vs nod F13",
+                   "mae":  3.939771913580247,
+                   "changedPercent":  5.46212962962963,
+                   "changedBoundingBox":  {
+                                              "left":  293,
+                                              "top":  54,
+                                              "right":  620,
+                                              "bottom":  496
+                                          },
+                   "sizeMismatch":  null
+               },
+               {
+                   "label":  "F1 vs nod F20 rest",
+                   "mae":  0,
+                   "changedPercent":  0,
+                   "changedBoundingBox":  null,
+                   "sizeMismatch":  null
+               },
+               {
+                   "label":  "F1 vs nod F30 rest",
+                   "mae":  0,
+                   "changedPercent":  0,
+                   "changedBoundingBox":  null,
+                   "sizeMismatch":  null
+               }
+           ],
+    "note":  "Single 30-frame nod micro-performance; no nested parenting and only 12 of 29 parts move. Not a claim of general 90% animation."
+}

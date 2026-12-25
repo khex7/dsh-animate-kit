@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.7.0 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间与逐帧序列的自动镜头 runner：
+v0.8.0 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列与 SVG 拆件角色补间的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -29,7 +29,7 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 
 第二个随包技能（`skills/animate-shot-builder/SKILL.md`）记录已经真实跑通的 Animate authoring 顺序：用 animate-mcp 新建 timeline、导入素材、建图层/符号、加补间、保存与发布、抽帧、视觉 QA 和修订。它来自一个 630×350、24 fps、24 帧的弹跳镜头 —— 全部文档编辑通过工具完成，contact sheet 发现背景位置错误后修正并重新抽帧验证。
 
-自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01、batch-02、batch-10 加 v0.7 双角色/逐帧试点的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
+自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01、batch-02、batch-10、v0.7 双角色/逐帧试点和 v0.8 watchmaker SVG 拆件点头的有限路线证明，**不等于**通用动画已经达到 90% 自动化。
 
 ### 自动镜头 runner（实验）
 
@@ -46,6 +46,13 @@ v0.6 在单符号模板上跑过 10 镜（240/240 检查、252 帧；首次无�
 - `sequence`：同一层逐帧换 symbol 的逐帧序列路径（每帧一个元素、无 tween）
 
 新结构已真实跑过：DUO 双角色模板 10/10 镜头、740/740 检查、300 帧；SPARK 8 帧逐帧序列 27/27 检查。证据见 [v07 总览](docs/v07-duo-overview.png)、[逐帧抽帧](docs/v07-spark-01-contact-sheet.png) 和 [v07-summary.json](docs/v07-summary.json)。它仍是限定素材模板（背景、平面 PNG、可用的 motion tween/逐帧 symbol），不是任意动画生成器。
+
+v0.8 增加 SVG 拆件角色路径：
+
+- `svgParts`：按 `parts-manifest.json` 的顺序把同 viewBox 的拆件 SVG 导入为 Graphic，按 bbox 偏移摆回 29 个有序图层
+- `partActors`：把指定部件转成 Movie Clip，用 `setTransformationPoint` 设共享或自定义枢轴，再做 motion tween
+
+已在 `watchmaker-nod-01` 上跑通：29 件 SVG 导入、12 个头部部件共用以 `(450,480)` 为颈枢轴的补间，30 帧 / 1.25 秒点头回弹微表演；263/263 检查通过。见 [v08 总览](docs/v08-watchmaker-nod-contact-sheet.png)、[对比图](docs/v08-watchmaker-nod-compare.png)、[预览](docs/v08-watchmaker-nod-preview.mp4)、[v08-summary.json](docs/v08-summary.json)。
 
 ## 环境要求
 
@@ -140,13 +147,14 @@ an_compare_frames({
 
 样例 FLA、抽帧和实验记录**没有**放在本仓库中，因为其再分发权利尚未确认。测试套件使用合成 XFL 与 PNG 夹具。
 
-## 限制（v0.7）
+## 限制（v0.8）
 
 - XFL 工具要求未压缩 XFL；不能直接读取 `.fla`。只处理 `animationType="IK pose"` 的骨架，指定的层中必须恰好有一个 `IKTree`。端到端测试只覆盖一个符号骨骼样例；其他绑定请先检查。
 - XFL 编辑直接修改正向角度/位置缓存。它不是公开的 JSFL 骨骼 API，也不解算 IK 目标。旋转约束越界只会产生 `warnings`；越界后的 Animate 行为尚未验证。
 - 质检工具不控制 Animate，只读取 PNG 文件。它们是像素指标和并排对比，不代表语义或艺术验收。
 - 不会自动开关或保存 Animate；没有 UI 面板、Agent preset、角色设计或平涂工作流。
-- runner 仍只覆盖固定 630×350 / 背景 + PNG 角色模板：没有遮罩、shape tween、摄影机、嵌套符号内部动画、音频/口型；`sequence` 目前只验证了 8 帧、每帧一个独立 symbol 的路径。
+- runner 仍不覆盖遮罩、shape tween、摄影机、嵌套符号内部动画、音频/口型；v0.8 的 SVG 拆件只验证了 1 个 30 帧点头微表演、12/29 个部件作为共享枢轴 actor，没有做嵌套父子绑定。
+- `svgParts` 需要外部提供逐件 bbox 文件；Animate 导入会裁掉 viewBox 偏移。
 - 未验证：反向 IK、弹簧、形状骨架（`ik container`）、更多绑定形态、复杂时序、反复打开/保存的稳定性。
 
 ## 测试

@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildContactSheet } from '../lib/raster.js';
 
 const TOOL_TIMEOUT_MS = 120_000;
@@ -194,6 +194,37 @@ async function run(planPath, options) {
     if (new Set(sequence.frames.map((frame) => frame.symbolName)).size !== sequence.frames.length) fail('sequence.frames 的 symbolName 必须唯一');
     for (const frame of sequence.frames) if (!frame.item || !frame.symbolName) fail('sequence frame 需要 item 和 symbolName');
   }
+  let svgParts = null;
+  if (plan.svgParts) {
+    const manifestPath = plan.resolve(plan.svgParts.manifest, 'svgParts.manifest');
+    const boundsPath = plan.resolve(plan.svgParts.bboxes, 'svgParts.bboxes');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const bboxes = JSON.parse(fs.readFileSync(boundsPath, 'utf8'));
+    const prefix = plan.svgParts.layerPrefix ?? 'P';
+    const parts = (manifest.parts ?? []).map((part) => {
+      const file = path.basename(part.file);
+      let sourcePath = path.resolve(path.dirname(manifestPath), part.file);
+      if (!fs.existsSync(sourcePath)) sourcePath = path.resolve(path.dirname(path.dirname(manifestPath)), part.file);
+      if (!fs.existsSync(sourcePath)) fail(`svgParts 源文件不存在：${part.file}`);
+      const layer = `${prefix}${String(part.order).padStart(2, '0')}_${String(part.id).replace(/[^A-Za-z0-9_]/g, '_')}`;
+      const bound = part.bbox ?? bboxes[file]?.bbox;
+      if (!bound) fail(`svgParts 缺少 bbox：${file}`);
+      return { order: part.order, id: part.id, file, path: sourcePath, layer, x: bound.x, y: bound.y };
+    });
+    if (parts.length === 0) fail('svgParts manifest.parts 为空');
+    if (new Set(parts.map((part) => part.layer)).size !== parts.length) fail('svgParts layer 名不唯一');
+    for (const part of parts) if (!plan.layers.includes(part.layer)) fail(`svgParts layer 不在 plan.layers 中：${part.layer}`);
+    svgParts = { manifestPath, boundsPath, parts };
+  }
+  const partActors = Array.isArray(plan.partActors) ? plan.partActors : [];
+  if (partActors.length > 0 && !svgParts) fail('partActors 需要配合 svgParts 使用');
+  if (new Set(partActors.map((actor) => actor.layer)).size !== partActors.length) fail('partActors 的 layer 必须唯一');
+  for (const actor of partActors) {
+    if (!svgParts?.parts.some((part) => part.layer === actor.layer)) fail(`partActor layer 不是 svgParts 部件：${actor.layer}`);
+    if (actors.some((other) => other.layer === actor.layer)) fail(`partActor layer 与 actor 冲突：${actor.layer}`);
+    if (!Array.isArray(actor.keyframes) || actor.keyframes.length < 2) fail(`partActor ${actor.layer} 至少需要 2 个 keyframes`);
+    if (!actor.symbolName || !actor.instanceName) fail(`partActor ${actor.layer} 需要 symbolName / instanceName`);
+  }
   if (!options.serverPath) fail('没有 animate-mcp server 路径：传 --server 或设置 ANIMATE_MCP_SERVER。');
   if (!fs.existsSync(options.serverPath)) fail(`找不到 animate-mcp server：${options.serverPath}`);
   if (fs.existsSync(plan.workDir) && fs.readdirSync(plan.workDir).length > 0) {
@@ -284,6 +315,16 @@ async function run(planPath, options) {
     }
     fail(`read-only operation ${name} still failed after six attempts`);
   };
+  const runJsfl = async (code) => {
+    const response = await client.callTool('run_jsfl', { code });
+    const parsed = parseJsonTexts(response);
+    if (response.isError) {
+      const message = parsed.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(' ').slice(0, 1500);
+      throw new Error(`run_jsfl failed: ${message}`);
+    }
+    pushStep('run_jsfl');
+    return parsed.length === 1 ? parsed[0] : parsed;
+  };
 
   const addCheck = (name, ok, detail) => {
     result.checks.push({ name, ok: Boolean(ok), detail });
@@ -315,8 +356,20 @@ async function run(planPath, options) {
       backgroundColor: plan.stage.backgroundColor,
     });
     const assetPathsToImport = [...new Set(Object.values(plan.assetPaths))];
-    const imported = await write('import_assets', { document: documentName, paths: assetPathsToImport });
-    result.libraryItems = imported?.items ?? imported;
+    result.libraryItems = [];
+    if (assetPathsToImport.length > 0) {
+      const imported = await write('import_assets', { document: documentName, paths: assetPathsToImport });
+      result.libraryItems = imported?.items ?? imported;
+    }
+    if (svgParts) {
+      // animate-mcp's import_assets is deliberately limited to raster/audio.
+      // document.importFile handles SVG and turns each file into a Graphic.
+      const importItems = svgParts.parts.map((part) => ({ uri: pathToFileURL(part.path).href, name: part.file }));
+      const code = `(function () { var d=fl.getDocumentDOM(); var a=${JSON.stringify(importItems)}; var failed=[]; for(var i=0;i<a.length;i++){ try{ if(!d.importFile(a[i].uri,true,false)) failed.push(a[i].name); }catch(e){ failed.push(a[i].name+": "+String(e)); } } return failed.length ? "FAILED: "+failed.join(" | ") : "imported "+a.length; })()`;
+      const outcome = await runJsfl(code);
+      result.svgImport = { requested: importItems.length, outcome };
+      if (typeof outcome === 'string' && outcome.startsWith('FAILED')) fail(`svgParts import failed: ${outcome}`);
+    }
 
     const before = await read('inspect_timeline', { document: documentName, timeline: 0, frame: 1, geometry: true });
     const defaultLayer = before.layers?.find((layer) => layer.elements !== undefined)?.name ?? before.layers?.[0]?.name;
@@ -331,6 +384,35 @@ async function run(planPath, options) {
         timeline: 0,
         ops: [{ op: 'add', item: plan.background.item, layer: plan.background.layer, frame: 1, x: plan.background.x, y: plan.background.y }],
       });
+    }
+
+    if (svgParts) {
+      // SVG import trims each file to its own bounding box, so add it at the
+      // measured viewBox-space bbox offset to restore the original composition.
+      // Use one edit_elements call per layer: a single 29-op add changed/stopped
+      // after 7 operations in the real Animate 2020 test.
+      for (const part of svgParts.parts) {
+        await write('edit_elements', {
+          document: documentName,
+          timeline: 0,
+          ops: [{ op: 'add', item: part.file, layer: part.layer, frame: 1, x: part.x, y: part.y }],
+        });
+      }
+      const placedView = await read('inspect_timeline', {
+        document: documentName,
+        timeline: 0,
+        frame: 1,
+        layers: svgParts.parts.map((part) => part.layer),
+        geometry: true,
+      });
+      const placedLayers = new Map((placedView.layers ?? []).map((layer) => [layer.name, layer]));
+      result.svgPartsReadback = [];
+      for (const part of svgParts.parts) {
+        const layer = placedLayers.get(part.layer);
+        const element = layer?.elements?.[0];
+        result.svgPartsReadback.push({ layer: part.layer, libraryItem: element?.libraryItem ?? null, elementCount: layer?.elements?.length ?? 0 });
+        addCheck(`svg part ${part.layer}`, layer?.elements?.length === 1 && element?.libraryItem === part.file, `elements=${layer?.elements?.length ?? 0}, libraryItem=${element?.libraryItem ?? 'missing'}, expected=${part.file}`);
+      }
     }
 
     if (sequence) {
@@ -416,6 +498,55 @@ async function run(planPath, options) {
       });
     }
 
+    for (const partActor of partActors) {
+      await write('convert_to_symbol', {
+        document: documentName,
+        timeline: 0,
+        frame: 1,
+        elements: [{ layer: partActor.layer, element: 0 }],
+        name: partActor.symbolName,
+        type: 'movie clip',
+        registrationPoint: 'center',
+      });
+    }
+    if (partActors.some((actor) => actor.pivot)) {
+      const pivots = partActors.filter((actor) => actor.pivot).map((actor) => ({ layer: actor.layer, x: actor.pivot.x, y: actor.pivot.y }));
+      const code = `(function () { var d=fl.getDocumentDOM(); var tl=d.getTimeline(); var a=${JSON.stringify(pivots)}; var done=0; var missing=[]; for(var i=0;i<a.length;i++){ var layer=null; for(var j=0;j<tl.layers.length;j++) if(tl.layers[j].name===a[i].layer) layer=tl.layers[j]; if(!layer || !layer.frames[0] || !layer.frames[0].elements[0]){ missing.push(a[i].layer); continue; } var e=layer.frames[0].elements[0]; d.selectNone(); e.selected=true; d.setTransformationPoint({x:a[i].x,y:a[i].y}); d.selectNone(); done++; } return "pivots="+done+"; missing="+missing.join(","); })()`;
+      const outcome = await runJsfl(code);
+      result.pivots = outcome;
+      if (typeof outcome === 'string' && /missing=[^;]/.test(outcome) && !outcome.endsWith('missing=')) fail(`partActor pivot setup failed: ${outcome}`);
+    }
+    if (partActors.length > 0) {
+      const partView = await read('inspect_timeline', {
+        document: documentName,
+        timeline: 0,
+        frame: 1,
+        layers: partActors.map((actor) => actor.layer),
+        geometry: true,
+      });
+      for (const partActor of partActors) {
+        const layerView = partView.layers?.find((layer) => layer.name === partActor.layer);
+        const element = layerView?.elements?.[0];
+        if (!element) fail(`partActor conversion produced no element：${partActor.layer}`);
+        for (const keyframe of partActor.keyframes) {
+          if (keyframe.x === undefined) keyframe.x = element.x;
+          if (keyframe.y === undefined) keyframe.y = element.y;
+        }
+        if (partActor.pivot) {
+          const point = element.transformationPoint ?? {};
+          addCheck(`${partActor.layer} pivot`, Math.abs(point.x - partActor.pivot.x) <= 0.5 && Math.abs(point.y - partActor.pivot.y) <= 0.5, `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(partActor.pivot)}`);
+        }
+        const first = partActor.keyframes[0];
+        const initialSet = { name: partActor.instanceName, x: first.x, y: first.y };
+        for (const key of ACTOR_TRANSFORM_KEYS) if (first[key] !== undefined) initialSet[key] = first[key];
+        await write('edit_elements', {
+          document: documentName,
+          timeline: 0,
+          ops: [{ layer: partActor.layer, frame: 1, element: 0, set: initialSet }],
+        });
+      }
+    }
+
     if (plan.title) {
       await write('edit_text', {
         document: documentName,
@@ -431,7 +562,8 @@ async function run(planPath, options) {
       await write('edit_timeline', { document: documentName, timeline: 0, ops: spanOps });
     }
 
-    for (const actor of actors) {
+    const motionActors = [...actors, ...partActors];
+    for (const actor of motionActors) {
       await write('edit_tween', {
         document: documentName,
         timeline: 0,
@@ -453,9 +585,9 @@ async function run(planPath, options) {
     }
 
     // Verify interpolation endpoints from Animate's own read-back, not from assumptions.
-    if (actors.length > 0) {
+    if (motionActors.length > 0) {
       const reads = [];
-      for (const actor of actors) {
+      for (const actor of motionActors) {
         for (const keyframe of actor.keyframes) {
           const view = await read('inspect_timeline', {
             document: documentName,
@@ -467,8 +599,21 @@ async function run(planPath, options) {
           const element = view.layers?.[0]?.elements?.[0];
           const motion = view.layers?.[0]?.motionKeyframes?.find((item) => item.frame === keyframe.frame)?.values ?? null;
           reads.push({ actor: actor.layer, frame: keyframe.frame, element: element ?? null, motionKeyframes: motion });
-          const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
-          addCheck(`${actor.layer} keyframe ${keyframe.frame} position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
+          if (actor.pivot) {
+            // A custom off-center pivot moves the reported x/y when rotation is
+            // non-zero (the pivot itself stays fixed). Validate that stable
+            // pivot and the motionKeyframes rotation instead of comparing x/y
+            // against the rest center.
+            const point = element?.transformationPoint ?? null;
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} pivot`, point && Math.abs(point.x - actor.pivot.x) <= 0.5 && Math.abs(point.y - actor.pivot.y) <= 0.5, point ? `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(actor.pivot)}` : 'missing transformationPoint');
+            if (!keyframe.rotation) {
+              const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
+              addCheck(`${actor.layer} keyframe ${keyframe.frame} rest position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
+            }
+          } else {
+            const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
+          }
           for (const key of ACTOR_TWEEN_KEYS) {
             if (keyframe[key] === undefined) continue;
             const expected = key === 'scaleX' || key === 'scaleY' ? keyframe[key] * 100 : keyframe[key];
@@ -520,7 +665,7 @@ async function run(planPath, options) {
       const titleLayer = finalView.layers?.find((layer) => layer.name === plan.title.layer);
       addCheck('title text present', titleLayer?.elements?.[0]?.text === plan.title.text, titleLayer?.elements?.[0]?.text ?? 'missing');
     }
-    for (const actor of actors) {
+    for (const actor of motionActors) {
       const actorLayer = finalView.layers?.find((layer) => layer.name === actor.layer);
       addCheck(`${actor.layer} tween type`, actorLayer?.spans?.some((span) => span.tweenType === 'motion'), JSON.stringify(actorLayer?.spans ?? []));
       addCheck(`${actor.layer} symbol instance`, actorLayer?.elements?.[0]?.type === 'movie clip' && actorLayer.elements[0].name === actor.instanceName, JSON.stringify({ type: actorLayer?.elements?.[0]?.type, name: actorLayer?.elements?.[0]?.name }));

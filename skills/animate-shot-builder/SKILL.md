@@ -68,8 +68,17 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - `import_assets` 的 paths 先去重：两个 actor 若同用同一张图，重复传入同路径会报 `Duplicate Library item name`；但 library 里只需要一个 item。
 - 一个 actor set `alpha=0` / 旋转等不一定在首个 element readback 中反映；以 motionKeyframes 与真实抽帧截图交叉验证。
 
+## v0.8 扩展：SVG 拆件角色
+
+- **导入 SVG**：animate-mcp 的 `import_assets` 仍然拒绝 `.svg`。用 `run_jsfl` 里 `fl.getDocumentDOM().importFile(uri, true, false)` 逐个导入；每个 SVG 会成为 Library 中的一个 `graphic`（内部是矢量 shape，可能附带 `<Path>` 资源）。**Animate 会把 viewBox 裁到内容 bbox**，直接放 `x=0,y=0` 会把所有部件堆到左上。必须用原 viewBox 里测得的 bbox min `(x,y)` 作为 `edit_elements add` 的偏移。runner 的 `svgParts: {manifest,bboxes}` 做这件事；bbox 需要另外提供（本次用 Edge `getBBox()` 测）。
+- **图层**：manifest 的顺序是底→顶；层名用纯 ASCII 字母数字下划线（`addLayer` 会把 hyphen 等自动改成 `_`，而 `renameLayer` 的默认层不一样）。
+- **批量 add 的坑**：一次 `edit_elements` 传 29 个 add op，真实 Animate 只正确落了前 7 个，第 8 个还出现错件/位置错误；改为一层一个 op 后 29/29 正确。涉及多层的写操作务必逐层回读。
+- **部件动画**：`partActors: [{layer,symbolName,instanceName,pivot:{x,y},keyframes,eases}]`。先对部件 `convert_to_symbol`（movie clip, center），再选 element 用 JSFL `document.setTransformationPoint({x,y})` 设枢轴（`document.selectNone(); element.selected=true; document.setTransformationPoint(...); document.selectNone();`）。然后用 `edit_tween createTween`。本轮 12 个头部部件共用颈枢轴 `(450,480)`，转动时它们像一块纸片一样点头。
+- **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动（不要和静帧中心比较）；要验 `transformationPoint` 保持在设定值，以及 `motionKeyframes[].values.Rotation_Z` 等于预期。rotation=0 的帧 x/y 会回到原值。
+- 30 帧示例：整组 rotation 在 frame `1/7/13/20/30` 为 `0 → -3.2 → +1.6 → 0 → 0`，帽额外 `0 → -4.2 → +2.2 → 0 → 0`，用 sineInOut 缓动。终帧与静帧完全一致；运动 diff bbox 只在头部（y 71–522）。
+
 ## 不要在此版本假设
 
 - 还不能把任意文字分镜自动变成美术设计；需要设计阶段提供角色/背景 PNG 或已有素材。
 - 未验证：任意形状绘制、遮罩、shape tween、嵌套符号内部动画、逐帧手绘（只有“每帧换一张 symbol”的序列路径）、摄影机、音频/口型、复杂骨骼角色在本流程里的自动生成。
-- 当前 pilot 的零手工操作是在严格限定的 1 秒测试镜头上取得的，**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。
+- v0.8 只验证了 1 个角色 / 1 段 30 帧点头、12/29 个部件在移动，没有做嵌套父子绑定；**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。
