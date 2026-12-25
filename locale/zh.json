@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Animate 2020 工具包",
-    "description": "在 DSH 中处理 Animate 2020 文件：读取并旋转 XFL 骨骼子树（不改源文件）、拼接带标签的抽帧 contact sheet、对比参考帧与当前帧，并内置 animate-xfl-workflow 工作流技能。"
+    "description": "在 DSH 中处理 Animate 2020 文件：读取并旋转 XFL 骨骼子树（不改源文件）、拼接带标签的抽帧 contact sheet、对比参考帧与当前帧，并内置 animate-xfl-workflow 与 animate-shot-builder 工作流技能。"
   }
 }

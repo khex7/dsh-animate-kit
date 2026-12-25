@@ -1,0 +1,66 @@
+---
+name: animate-shot-builder
+description: "在 Animate 2020 中用 animate-mcp 把分镜和已有素材搭成短镜头：建文档、导入素材、图层/符号、关键帧/补间、保存发布、抽帧 QA 与修订。"
+whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分镜/素材变成动画、批量生成同模板镜头，或需要已验证的 Animate authoring 操作顺序时加载。"
+---
+
+# Animate 2020 自动搭镜头（pilot 版）
+
+这份技能来自一次真实的 24 帧测试：630×350、24 fps、平面图形角色从画面左侧弹到右侧，含 3 个图层、1 个影片剪辑和 1 段运动补间。操作全部通过 animate-mcp 的工具调用完成，没有手工拖 Animate 界面。它是已经验证的一条路，不是任意动画的万能生成器。
+
+## 开始前
+
+- 用 animate-mcp 的 `get_status` 确认 Animate 2020 正在响应。第一次跑 JSFL 时 Animate 可能弹出“是否运行命令”：选 **Run as command**，勾 **Don't show again**。
+- 不碰用户已有文档。新镜头用 `open_document { type: "timeline" }` 新建，然后另存到新的项目路径。不要默认关闭或覆盖别人的打开的文档。
+- 每个写操作都显式带 `document`。`capture_frame` 没有 `document` 参数，它抓的是**当前 active document**；抓帧前用 `get_status` 确认 activeDocument 是本任务的文档。结束后只清理自己创建的文档。
+- 全用绝对路径。建议 `<shot>/assets/` 放输入，`<shot>/outputs/raw-v1/`、`<shot>/outputs/raw-v2/` 分开存每轮抽帧，旧 QA 不覆盖。
+- `import_assets` 直接接受 PNG、JPEG、GIF、WAV、MP3。需要 SVG 时先由设计阶段转成 PNG；本技能不负责凭空画角色。
+
+## 已验证的搭法（流程）
+
+1. **新建并定型**
+   - `open_document { type: "timeline" }`，记下返回的文档名。
+   - `set_document_properties { document, width, height, frameRate, backgroundColor }`。
+   - `import_assets { document, paths: [...] }`，返回的 `items` 是素材的 Library 名。
+2. **图层**
+   - `inspect_timeline { timeline: 0, frame: 1, geometry: true }` 看默认层。
+   - `edit_timeline` 的 `renameLayer` 把默认层改名为 `BG`；`addLayer` 添加 `BALL`、`TITLE`（新层默认加在最上面）。
+   - 用 `setSpanLength` 先把各层延长到总帧数，再建补间；否则 `edit_tween createTween` 会报 `Frame beyond timeline length`。
+3. **放素材**
+   - `edit_elements` 的 `{ op:"add", item, layer, frame, x?, y? }`：对**位图**，`x/y` 是实例的**左上角**，不是舞台中心。整幅背景要写 `x:0, y:0`。实测省略坐标的居中默认把一个 630×350 背景放到一半在画外，第一张 contact sheet 立刻能看出来。
+   - `convert_to_symbol { frame: 1, elements: [{ layer:"BALL", element:0 }], name:"Clip_Ball", type:"movie clip", registrationPoint:"center" }` 把角色变成可补间符号。转成 center 注册点后，同一个实例的 `x/y` 变成**中心坐标**（例：转换前位图左上 140,170，中心化后 x=230,y=260）。
+   - `edit_elements` 用 `set: { name:"ball_mc", x:140, y:170 }` 设实例名和中心位置。**`edit_tween` 的 `instance` 必须填这个实例名**，不填会报参数缺 `instance`。
+4. **补间**
+   - `edit_tween` 的 `{ op:"createTween", layer:"BALL", instance:"ball_mc", kind:"motion", keyframes:[{frame:1,x:140,y:170},{frame:12,x:315,y:95},{frame:24,x:490,y:170}] }`。这里 `x/y` 传绝对舞台坐标；返回读数里的 `Motion_X/Motion_Y` 是相对起点的偏移。
+   - 缓动名是 camelCase：`sineOut`、`sineIn`、`sineInOut` 等（**不是** `sine Out`）。`setEase` 用在“到达的那一帧”：上升段在顶点帧写 `sineOut`，下降段在落地帧写 `sineIn`。`setEase` 只收一个 ease；按轴分开的 ease 对象只能放在 `createTween` 的 keyframe 里。
+   - 用 `inspect_timeline` 在起点、中点、终点核对 x/y 和 `tweenType:"motion"`；`interpolated:true` 的中间帧不可靠地给 matrix，不该把它当原值去改。
+5. **文字/标签（可选）**
+   - `edit_text` 的 add 用 `{left,top,right,bottom}` + `style` 加文字；实测 Arial 18、白字、静态文字正常。背景若有深色标题条，文字颜色要对上。
+   - 可用 `edit_timeline` 的 `setLabel` 给关键帧加阶段标签（如 `bounce`）。
+6. **保存与发布**
+   - `save_document { document, path:"<shot>/pilot-shot.fla" }`。第一次路径不存在不用 confirm；之后覆盖自己的工程才传 `confirm:true`。Animate 保存后会返回 `file:///E|/...` 形式的 URI，用文件系统确认真的落在预期位置。
+   - `publish { document }` 会在 FLA 旁生成 `.swf` 和 `.html`；成功不代表 AS3 编译器校验完成（`compilerOutput` 可能是 `"unavailable"`）。不要仅凭这个说“已验收”。
+7. **抽帧与像素 QA**
+   - `capture_frame { range:{ start:1, end:24 }, dir:"<shot>/outputs/raw-v1" }`（每次最多 24 帧，长镜头分批）。用真实返回的 `path`，不要自己造路径。
+   - `an_contact_sheet` 挑关键帧（如 1、6、12、18、24）拼图，用图像查看能力检查：背景是否铺满、角色是否完整、标题是否可读、动作轨迹是否合理。
+   - `an_compare_frames` 比较修订前/后的同一帧或循环首尾；返回的 `.metrics.json` 里看 `changedPixels`、`changedPercent`、`mae`、`sizeMismatchCount`。数字只是差异证据，仍然要亲自看 sheet。
+   - 本 pilot 的一轮真实修订：第一张 sheet 发现**背景从画面中心开始**，因为默认坐标把它居中而不是左上对齐；用 `edit_elements` 把 BG 改成 `x:0,y:0`，并给弹跳补 `sineOut/sineIn`。旧帧留在 `raw/`，新帧放 `raw-v2/`，再用 `an_compare_frames` 生成 before/after（5 帧 changedPercent 80.76%–89.15%），人工看图确认背景铺满后接受。
+   - 需要可播放预览时，用 ffmpeg 把 `raw-v2` 的 24 帧按 24 fps 编码成 MP4；实测 630×350、24 帧、1.0 秒。
+8. **交付记录**
+   - 保存：`source` 素材路径、`.fla`、`.swf/.html`（若 publish）、每轮 raw PNG、contact sheet、before/after sheet 与 metrics、预览 MP4。
+   - 汇报时区分：工具调用成功、Animate 抽帧验证、像素差异、美术验收。不要把“没有报错”写成“艺术质量通过”。
+
+## 已踩过的坑
+
+- **EBUSY 不一定是失败**：`edit_timeline`、`edit_tween`、`edit_elements` 有时在动作已经生效后返回 `EBUSY: resource busy or locked, unlink ...jsfl`。先用 `inspect_timeline` 查文档状态，确认没生效再重试；不要盲目重复可能改两次的操作。
+- `edit_tween createTween` 报 `Frame beyond timeline length`：先用 `setSpanLength` 把层延长到终点帧。
+- `edit_tween createTween` 报缺 `instance`：先给影片剪辑实例设唯一名称。
+- `setEase` 的 name 不接受空格；用 `sineOut` / `sineIn` 这类 camelCase 预设。
+- 位图（`edit_elements add`）的 x/y 是左上角；换成 center 注册点的符号后是中心。混着用会把背景放在半画面外。
+- `edit_timeline` 的回报有时带“Export again before apply_scripts”提醒——那是编辑前提，不代表失败；以实际 `applied` / inspect 结果为准。
+
+## 不要在此版本假设
+
+- 还不能把任意文字分镜自动变成美术设计；需要设计阶段提供角色/背景 PNG 或已有素材。
+- 未验证：任意形状绘制、遮罩、shape tween、嵌套符号内部动画、逐帧手绘、摄影机、音频/口型、复杂骨骼角色在本流程里的自动生成。
+- 当前 pilot 的零手工操作是在严格限定的 1 秒测试镜头上取得的，**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。

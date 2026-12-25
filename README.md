@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.3.0 提供四个面向模型的工具和一个内置技能：
+v0.4.0 提供四个面向模型的工具和两个内置技能：
 
 | 工具 | 用途 |
 |---|---|
@@ -24,6 +24,12 @@ v0.3.0 提供四个面向模型的工具和一个内置技能：
 插件加载时会通过 DSH 的 skill 注册表注册一个随包技能（源文件 `skills/animate-xfl-workflow/SKILL.md`）。它告诉模型：先 `an_xfl_inspect` 再选择 `layer`/`node`，旋转必须写到新的 XFL 修订，之后让 Animate 重算并抽帧，再用 contact sheet 与像素对比检查；它还列出了限制、边界和不要夸大的验证说法。
 
 skill 是模型按需加载的说明，不是执行器——真正的操作仍由四个工具完成。模型可自动加载它，也可以用 `/animate-xfl-workflow` 显式调用。若当前部署没有 skills 服务，插件仍会正常注册四个工具，只是这个技能不会被注册。
+
+### 内置技能 `animate-shot-builder`
+
+第二个随包技能（`skills/animate-shot-builder/SKILL.md`）记录已经真实跑通的 Animate authoring 顺序：用 animate-mcp 新建 timeline、导入素材、建图层/符号、加补间、保存与发布、抽帧、视觉 QA 和修订。它来自一个 630×350、24 fps、24 帧的弹跳镜头 —— 全部文档编辑通过工具完成，contact sheet 发现背景位置错误后修正并重新抽帧验证。
+
+自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是一只 1 秒测试镜头的路线证明，**不等于**通用动画已经达到 90% 自动化。
 
 ## 环境要求
 
@@ -118,7 +124,7 @@ an_compare_frames({
 
 样例 FLA、抽帧和实验记录**没有**放在本仓库中，因为其再分发权利尚未确认。测试套件使用合成 XFL 与 PNG 夹具。
 
-## 限制（v0.3）
+## 限制（v0.4）
 
 - XFL 工具要求未压缩 XFL；不能直接读取 `.fla`。只处理 `animationType="IK pose"` 的骨架，指定的层中必须恰好有一个 `IKTree`。端到端测试只覆盖一个符号骨骼样例；其他绑定请先检查。
 - XFL 编辑直接修改正向角度/位置缓存。它不是公开的 JSFL 骨骼 API，也不解算 IK 目标。旋转约束越界只会产生 `warnings`；越界后的 Animate 行为尚未验证。
@@ -133,7 +139,7 @@ pnpm install --ignore-scripts
 node --test test/*.test.mjs
 ```
 
-测试套件使用合成 XFL 夹具和测试时生成的 PNG，覆盖 XFL 检查/旋转安全性、质检拼图与指标行为，以及内嵌技能的 frontmatter 与注册。
+测试套件使用合成 XFL 夹具和测试时生成的 PNG，覆盖 XFL 检查/旋转安全性、质检拼图与指标行为，以及两个内嵌技能的 frontmatter 与注册。
 
 ## 发布（维护者）
 
@@ -147,8 +153,10 @@ node --test test/*.test.mjs
 index.js             DSH Host 插件与工具定义
 lib/xfl.js           XFL 解析、检查、子树旋转逻辑
 lib/raster.js        PNG contact sheet、参考对比与指标
-lib/skill.js         内置技能读取与 ctx.skills.register 注册
-skills/              animate-xfl-workflow/SKILL.md
+lib/skill.js         内嵌技能读取与 ctx.skills.register 注册
+skills/              animate-xfl-workflow / animate-shot-builder 的 SKILL.md
+docs/AUTOMATION.md   90% 自动化验收基线与 pilot-01 证据
+docs/pilot-01-*      抽帧总览、修订前后对比、MP4 预览与 FLA
 test/xfl.test.mjs    XFL 工具测试
 test/qa.test.mjs     质检图像工具测试
 test/skill.test.mjs  内置技能测试

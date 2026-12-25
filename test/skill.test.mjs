@@ -1,14 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { embeddedSkillRegistration, loadEmbeddedSkill, registerEmbeddedSkill } from '../lib/skill.js';
+import {
+  embeddedSkillRegistration,
+  embeddedSkillRegistrations,
+  listEmbeddedSkillNames,
+  loadEmbeddedSkill,
+  registerEmbeddedSkills,
+} from '../lib/skill.js';
 
-test('embedded skill has valid frontmatter and covers the real tools', () => {
-  const skill = loadEmbeddedSkill();
-  assert.equal(skill.name, 'animate-xfl-workflow');
-  assert.match(skill.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-  assert.ok(skill.description.length > 0);
-  assert.ok(skill.whenToUse.length > 0);
-  assert.ok(skill.content.length > 500);
+test('all bundled skills have valid frontmatter and kebab-case names', () => {
+  const names = listEmbeddedSkillNames();
+  assert.deepEqual(names, ['animate-shot-builder', 'animate-xfl-workflow']);
+  const registrations = embeddedSkillRegistrations();
+  assert.equal(registrations.length, 2);
+  for (const name of names) {
+    const skill = loadEmbeddedSkill(name);
+    assert.equal(skill.name, name);
+    assert.match(skill.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.ok(skill.description.length > 0);
+    assert.ok(skill.whenToUse.length > 0);
+    assert.ok(skill.content.length > 500);
+  }
+});
+
+test('animate-xfl-workflow covers the XFL tools and its evidence boundaries', () => {
+  const skill = loadEmbeddedSkill('animate-xfl-workflow');
   for (const tool of ['an_xfl_inspect', 'an_xfl_rotate_joint', 'an_contact_sheet', 'an_compare_frames']) {
     assert.match(skill.content, new RegExp(tool));
   }
@@ -16,9 +32,29 @@ test('embedded skill has valid frontmatter and covers the real tools', () => {
   assert.match(skill.content, /不是美术质量/);
 });
 
-test('embedded skill registration uses the skill registry lifecycle and is optional', () => {
+test('animate-shot-builder records the verified authoring sequence and pitfalls', () => {
+  const skill = loadEmbeddedSkill('animate-shot-builder');
+  for (const term of [
+    'open_document',
+    'set_document_properties',
+    'import_assets',
+    'edit_timeline',
+    'edit_elements',
+    'convert_to_symbol',
+    'edit_tween',
+    'capture_frame',
+    'setEase',
+    'EBUSY',
+    'sineOut',
+  ]) {
+    assert.ok(skill.content.includes(term), `missing ${term}`);
+  }
+  assert.match(skill.content, /不能据此宣称整体 90% 自动化/);
+  assert.match(skill.content, /x\/y/);
+});
+
+test('embedded skill registration uses the registry lifecycle for every skill and is optional', () => {
   const registered = [];
-  const disposers = [];
   const ctx = {
     get(name) {
       assert.equal(name, 'skills');
@@ -30,19 +66,18 @@ test('embedded skill registration uses the skill registry lifecycle and is optio
       };
     },
     effect(fn) {
-      disposers.push(fn());
+      fn();
     },
   };
-  assert.equal(registerEmbeddedSkill(ctx), true);
-  assert.equal(registerEmbeddedSkill(ctx), true);
+  assert.deepEqual(registerEmbeddedSkills(ctx), ['animate-shot-builder', 'animate-xfl-workflow']);
   assert.equal(registered.length, 2);
-  assert.equal(typeof disposers[0], 'function');
-  const skill = registered[0];
-  assert.equal(skill.name, 'animate-xfl-workflow');
+  assert.deepEqual(registered.map((skill) => skill.name), ['animate-shot-builder', 'animate-xfl-workflow']);
+  const skill = registered.find((item) => item.name === 'animate-xfl-workflow');
   assert.deepEqual(skill.invocation, { modelInvocable: true, userInvocable: true });
   assert.equal(skill.source, 'runtime');
   assert.equal(skill.provider, undefined);
   assert.equal(skill.resourceBase.kind, 'directory');
-  assert.equal(registerEmbeddedSkill({ get: () => undefined }), false);
+  assert.deepEqual(registerEmbeddedSkills({ get: () => undefined }), []);
   assert.equal(embeddedSkillRegistration().name, 'animate-xfl-workflow');
+  assert.equal(embeddedSkillRegistration('animate-shot-builder').name, 'animate-shot-builder');
 });

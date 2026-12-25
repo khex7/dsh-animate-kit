@@ -1,6 +1,6 @@
 import { inspectXfl, rotateJoint } from './lib/xfl.js';
 import { buildContactSheet, buildCompareSheet } from './lib/raster.js';
-import { registerEmbeddedSkill } from './lib/skill.js';
+import { registerEmbeddedSkills } from './lib/skill.js';
 
 export const name = 'dsh-animate-kit';
 export const inject = ['tools'];
@@ -194,10 +194,10 @@ export const compareFramesTool = {
 };
 
 /**
- * Host half of @local/dsh-animate-kit.
+ * Host half of dsh-animate-kit.
  *
- * Tools are registered as effects on the plugin context, so unloading or
- * reloading the package removes the two model-facing tools with it.
+ * Tools and bundled skills are registered as effects on the plugin context,
+ * so unloading or reloading the package removes them with it.
  */
 export function apply(ctx) {
   ctx.effect(() => {
@@ -217,5 +217,5 @@ export function apply(ctx) {
       }
     };
   });
-  registerEmbeddedSkill(ctx);
+  registerEmbeddedSkills(ctx);
 }
