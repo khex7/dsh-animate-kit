@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.5.0 提供四个面向模型的工具、两个内置技能和一个固定模板的自动镜头 runner：
+v0.6.0 提供四个面向模型的工具、两个内置技能和一个固定模板的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -29,7 +29,7 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 
 第二个随包技能（`skills/animate-shot-builder/SKILL.md`）记录已经真实跑通的 Animate authoring 顺序：用 animate-mcp 新建 timeline、导入素材、建图层/符号、加补间、保存与发布、抽帧、视觉 QA 和修订。它来自一个 630×350、24 fps、24 帧的弹跳镜头 —— 全部文档编辑通过工具完成，contact sheet 发现背景位置错误后修正并重新抽帧验证。
 
-自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01 加 3 镜头 batch-02 的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
+自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01 加 3 镜头 batch-02、10 镜头 batch-10 的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
 
 ### 自动镜头 runner（实验）
 
@@ -39,7 +39,7 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 node scripts/shot-runner.mjs <plan.json> --server <animate-mcp>/server/dist/index.js
 ```
 
-已在同模板的 3 个不同镜头（24 / 18 / 30 帧）上跑通：3/3 通过、72/72 自动回读检查、全程无手工时间轴编辑；见 [docs/AUTOMATION.md](docs/AUTOMATION.md) 的 Batch-02。它仍只支持单背景 + 单符号 motion tween 的固定模板，不是任意动画生成器。
+已在同模板的 10 个不同镜头（12–36 帧，颜色/方向/顶点/缓动不同）上跑通：最终 10/10 通过、240/240 自动回读检查、252 帧、全程无手工时间轴编辑；首次无错 9/10，补上只读 EBUSY 重试后为 10/10。见 [docs/AUTOMATION.md](docs/AUTOMATION.md) 的 Batch-10 与 [总览](docs/batch-10-overview.png)。它仍只支持单背景 + 单符号 motion tween 的固定模板，不是任意动画生成器。
 
 ## 环境要求
 
@@ -134,7 +134,7 @@ an_compare_frames({
 
 样例 FLA、抽帧和实验记录**没有**放在本仓库中，因为其再分发权利尚未确认。测试套件使用合成 XFL 与 PNG 夹具。
 
-## 限制（v0.4）
+## 限制（v0.6）
 
 - XFL 工具要求未压缩 XFL；不能直接读取 `.fla`。只处理 `animationType="IK pose"` 的骨架，指定的层中必须恰好有一个 `IKTree`。端到端测试只覆盖一个符号骨骼样例；其他绑定请先检查。
 - XFL 编辑直接修改正向角度/位置缓存。它不是公开的 JSFL 骨骼 API，也不解算 IK 目标。旋转约束越界只会产生 `warnings`；越界后的 Animate 行为尚未验证。

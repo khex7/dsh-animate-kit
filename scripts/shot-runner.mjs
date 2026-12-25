@@ -221,7 +221,14 @@ async function run(planPath, options) {
     return parsed.length === 1 ? parsed[0] : parsed;
   };
   const write = (name, args) => op('execute_write', name, args);
-  const read = (name, args) => op('execute_readonly', name, args);
+  const read = async (name, args) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const value = await op('execute_readonly', name, args);
+      if (value !== undefined) return value;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    fail(`read-only operation ${name} still got EBUSY after three attempts`);
+  };
 
   const addCheck = (name, ok, detail) => {
     result.checks.push({ name, ok: Boolean(ok), detail });

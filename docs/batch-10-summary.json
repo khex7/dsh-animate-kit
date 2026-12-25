@@ -1,0 +1,192 @@
+﻿{
+    "kind":  "animate-shot-batch",
+    "batch":  "batch-10",
+    "template":  "630x350 24fps flat-color hero bounce; varied duration, color, direction and easing",
+    "date":  "2026-12-26",
+    "runner":  "scripts/shot-runner.mjs",
+    "shots":  [
+                  {
+                      "id":  "batch10-01",
+                      "shot":  "shot-01",
+                      "frames":  24,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  27211,
+                      "ebusyWarningsCount":  3,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.000000",
+                                      "nb_frames":  "24"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-02",
+                      "shot":  "shot-02",
+                      "frames":  18,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  24533,
+                      "ebusyWarningsCount":  5,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "0.750000",
+                                      "nb_frames":  "18"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-03",
+                      "shot":  "shot-03",
+                      "frames":  30,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  27845,
+                      "ebusyWarningsCount":  3,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.250000",
+                                      "nb_frames":  "30"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-04",
+                      "shot":  "shot-04",
+                      "frames":  24,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  26295,
+                      "ebusyWarningsCount":  5,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.000000",
+                                      "nb_frames":  "24"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-05",
+                      "shot":  "shot-05",
+                      "frames":  36,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  29304,
+                      "ebusyWarningsCount":  4,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.500000",
+                                      "nb_frames":  "36"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-06",
+                      "shot":  "shot-06",
+                      "frames":  24,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  26502,
+                      "ebusyWarningsCount":  6,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.000000",
+                                      "nb_frames":  "24"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-07",
+                      "shot":  "shot-07",
+                      "frames":  18,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  25220,
+                      "ebusyWarningsCount":  4,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "0.750000",
+                                      "nb_frames":  "18"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-08",
+                      "shot":  "shot-08",
+                      "frames":  12,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  23744,
+                      "ebusyWarningsCount":  3,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "0.500000",
+                                      "nb_frames":  "12"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-09",
+                      "shot":  "shot-09",
+                      "frames":  30,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  28617,
+                      "ebusyWarningsCount":  4,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.250000",
+                                      "nb_frames":  "30"
+                                  }
+                  },
+                  {
+                      "id":  "batch10-10",
+                      "shot":  "shot-10",
+                      "frames":  36,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "elapsedMs":  30233,
+                      "ebusyWarningsCount":  4,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.500000",
+                                      "nb_frames":  "36"
+                                  }
+                  }
+              ],
+    "totals":  {
+                   "shots":  10,
+                   "passed":  10,
+                   "checksPassed":  240,
+                   "checksFailed":  0,
+                   "totalFrames":  252,
+                   "elapsedMs":  269504,
+                   "manualTimelineEdits":  0,
+                   "firstAttemptFailures":  1,
+                   "firstAttemptPassRate":  "9/10",
+                   "afterRunnerFix":  "10/10"
+               },
+    "note":  "Same fixed template only. First attempt of shot-01 failed on EBUSY during a read; read retry fixed the runner and the rerun passed. This meets the 10-shot template threshold but is not general arbitrary-animation automation."
+}
