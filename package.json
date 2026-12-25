@@ -1,10 +1,11 @@
 {
   "name": "dsh-animate-kit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "为 DeepSeek Harness 提供 Animate 2020 的 XFL 骨骼、抽帧质检与自动搭镜头工作流：四个工具加 animate-xfl-workflow、animate-shot-builder 两个内置技能。",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "shot": "node scripts/shot-runner.mjs"
   },
   "packageManager": "pnpm@11.28.5",
   "license": "MIT",
@@ -39,6 +40,7 @@
     "locale",
     "icon.svg",
     "skills",
+    "scripts",
     "docs",
     "README.md",
     "LICENSE"

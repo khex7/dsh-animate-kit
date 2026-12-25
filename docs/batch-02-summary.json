@@ -1,0 +1,86 @@
+﻿{
+    "kind":  "animate-shot-batch",
+    "batch":  "batch-02",
+    "template":  "630x350 24fps flat-color cat-face bounce",
+    "runner":  "scripts/shot-runner.mjs",
+    "date":  "2026-12-26",
+    "shots":  [
+                  {
+                      "id":  "batch-01",
+                      "shot":  "shot-01",
+                      "frames":  24,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.000000",
+                                      "nb_frames":  "24"
+                                  },
+                      "elapsedMs":  25512,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "ebusyWarnings":  [
+                                            "convert_to_symbol",
+                                            "edit_text",
+                                            "edit_tween",
+                                            "close_document"
+                                        ],
+                      "manualEdits":  0
+                  },
+                  {
+                      "id":  "batch-02",
+                      "shot":  "shot-02",
+                      "frames":  18,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "0.750000",
+                                      "nb_frames":  "18"
+                                  },
+                      "elapsedMs":  24618,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "ebusyWarnings":  [
+                                            "convert_to_symbol",
+                                            "edit_text",
+                                            "edit_tween",
+                                            "close_document"
+                                        ],
+                      "manualEdits":  0
+                  },
+                  {
+                      "id":  "batch-03",
+                      "shot":  "shot-03",
+                      "frames":  30,
+                      "preview":  {
+                                      "codec_name":  "h264",
+                                      "width":  630,
+                                      "height":  350,
+                                      "r_frame_rate":  "24/1",
+                                      "duration":  "1.250000",
+                                      "nb_frames":  "30"
+                                  },
+                      "elapsedMs":  27491,
+                      "checksPassed":  24,
+                      "checksFailed":  0,
+                      "ebusyWarnings":  [
+                                            "edit_text",
+                                            "edit_tween",
+                                            "close_document"
+                                        ],
+                      "manualEdits":  0
+                  }
+              ],
+    "totals":  {
+                   "shots":  3,
+                   "passed":  3,
+                   "checksPassed":  72,
+                   "checksFailed":  0,
+                   "elapsedMs":  77621,
+                   "manualTimelineEdits":  0
+               },
+    "note":  "3-shot smoke batch only; not a claim that arbitrary animation is 90% automatic."
+}

@@ -53,13 +53,36 @@
 
 ### 这次还没证明什么
 
-- **没有达到 90% 的通用自动化**：这里只有 1 个由人造素材搭的 1 秒镜头；不能推出任意动画都能自动做。
-- 还没有脱离逐次模型决策的批处理 runner：skill 会指导模型调工具，但“一口气批量拍 10 个镜头”的调度尚未实现。
+- **没有达到 90% 的通用自动化**：pilot-01 只有 1 个由人造素材搭的 1 秒镜头；后续 batch-02 增加到 3 个同模板镜头，仍只是 smoke batch。
 - 未验证复杂路径：多符号嵌套、逐帧手绘、遮罩、shape tween、摄影机、音频/口型、真实平涂角色的绑骨与逐帧表演。
 - `.swf`/HTML 的兼容性未做浏览器验收；MP4 预览是从接触 sheet 同源 PNG 编的，不是直接导出的最终成片。
 
+## Batch-02：可重复 runner 的 3 镜头验证
+
+pilot-01 的操作顺序已经写进 `scripts/shot-runner.mjs`。脚本不依赖额外的 npm 包，直接用 newline-delimited JSON-RPC 连本地 animate-mcp 的 stdio；输入是一份 shot plan JSON。它拒绝写进非空工作目录，每一步都用 Animate 的 `inspect_timeline` 回读验证，最后写 `run-result.json`。
+
+命令：
+
+```powershell
+node scripts/shot-runner.mjs <plan.json> --server <animate-mcp>/server/dist/index.js
+```
+
+runner 做的固定步骤：新建 timeline → 设宽高/fps/背景 → 导入素材 → 建层 → 放背景与角色 → `convert_to_symbol` → 设实例名 → 加标题文字 → 各层延长 → motion tween + ease → 回读关键帧坐标 → 保存 → publish → 按 24 帧分块 `capture_frame` → `an_contact_sheet` → 可选 ffmpeg MP4（ffprobe 复核）→ 关闭自己建的文档。
+
+| 镜头 | 帧数 | MP4 时长 | 自动回读检查 | 耗时（含抽帧/编码） | 结果 |
+|---|---:|---:|---:|---:|---|
+| shot-01 | 24 | 1.000 s | 24/24 通过 | 25.5 s | 通过 |
+| shot-02 | 18 | 0.750 s | 24/24 通过 | 24.6 s | 通过 |
+| shot-03 | 30（分两批抽帧） | 1.250 s | 24/24 通过 | 27.5 s | 通过 |
+
+合计：3/3 镜头、72/72 自动检查通过，约 77.6 秒；三份 contact sheet 经图像审查，背景铺满、标题正确、起止和顶点位置符合各自 plan。没有人工在 Animate 时间轴里编辑。`docs/batch-02-summary.json` 与 `docs/batch-02-shot-0*-contact-sheet.png`、`batch-02-shot-0*-preview.mp4` 是这批证据。
+
+**失败记录**：第一次跑 shot-01 在 `edit_text` 收到 animate-mcp 的 `EBUSY` 而中止（操作很可能已生效，但 runner 当时把它当失败）；修 runner 为「遇到 EBUSY 不盲目重试，继续做回读检查，若缺则检查失败」，随后重跑 3/3 通过。之后每个镜头仍会看到 3–4 次 EBUSY 警告，但 72 个 read-back 检查全部通过。因此这是**一次工具鲁棒性修订后的 3/3**，不是“首次就 100% 干净”。首次失败现场保留在 `animate-automation-batch/shots/shot-01-attempt1-ebusy/`。
+
+这轮证明了可以**脱离逐次模型决策**，用同一 runner 和三个 plan 批量出镜头；仍只覆盖同一模板（同一套 PNG、单符号、单个 motion tween），不能当成通用 90% 自动化。下一轮应把同模板镜头扩到 10 个、加入不同素材/节奏并记录首轮通过率和人工介入，再决定扩哪些结构。
+
 ### 下一轮优先项
 
-1. 把 pilot-01 的调用顺序做成可重复的 shot plan 与自动 runner（不靠每次手写参数）。
-2. 在相同模板上换 3 个时长/位移/素材，统计一次通过率和人工介入次数；再决定是否扩到 10 个镜头。
-3. 补多符号和逐帧结构前，先真实制作一次并保留失败/回退记录。
+1. 同模板扩到 10 个镜头（不同时长/位移/素材），统计首轮通过率、人工介入、失败/回退。
+2. 把更多结构（多符号、逐帧）先做小规模真实试点，保留失败记录再决定是否进 runner。
+3. 扩自动化前先解决 `EBUSY` 的观察噪声：区分“动作未生效”与“动作已生效但临时文件未释放”，保持回读为唯一判据。

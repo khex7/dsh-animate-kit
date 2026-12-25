@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.4.0 提供四个面向模型的工具和两个内置技能：
+v0.5.0 提供四个面向模型的工具、两个内置技能和一个固定模板的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -29,7 +29,17 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 
 第二个随包技能（`skills/animate-shot-builder/SKILL.md`）记录已经真实跑通的 Animate authoring 顺序：用 animate-mcp 新建 timeline、导入素材、建图层/符号、加补间、保存与发布、抽帧、视觉 QA 和修订。它来自一个 630×350、24 fps、24 帧的弹跳镜头 —— 全部文档编辑通过工具完成，contact sheet 发现背景位置错误后修正并重新抽帧验证。
 
-自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是一只 1 秒测试镜头的路线证明，**不等于**通用动画已经达到 90% 自动化。
+自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01 加 3 镜头 batch-02 的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
+
+### 自动镜头 runner（实验）
+
+`scripts/shot-runner.mjs` 把已经验证的 authoring 顺序变成了可重复的 shot plan runner。它直接通过 stdio 调用本地 animate-mcp，零额外 npm 依赖；需要传入 animate-mcp 的 `server/dist/index.js` 路径，以及 MP4 预览用的 ffmpeg（plan 的 `preview.ffmpegPath` 或 `FFMPEG_PATH`）。
+
+```powershell
+node scripts/shot-runner.mjs <plan.json> --server <animate-mcp>/server/dist/index.js
+```
+
+已在同模板的 3 个不同镜头（24 / 18 / 30 帧）上跑通：3/3 通过、72/72 自动回读检查、全程无手工时间轴编辑；见 [docs/AUTOMATION.md](docs/AUTOMATION.md) 的 Batch-02。它仍只支持单背景 + 单符号 motion tween 的固定模板，不是任意动画生成器。
 
 ## 环境要求
 
