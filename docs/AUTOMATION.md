@@ -59,7 +59,7 @@
 
 ## Batch-02：可重复 runner 的 3 镜头验证
 
-pilot-01 的操作顺序已经写进 `scripts/shot-runner.mjs`。脚本不依赖额外的 npm 包，直接用 newline-delimited JSON-RPC 连本地 animate-mcp 的 stdio；输入是一份 shot plan JSON。它拒绝写进非空工作目录，每一步都用 Animate 的 `inspect_timeline` 回读验证，最后写 `run-result.json`。
+pilot-01 的操作顺序已经写进 `scripts/shot-runner.mjs`。脚本不依赖额外的 npm 包，直接用 newline-delimited JSON-RPC 连本地 animate-mcp 的 stdio；输入是一份 shot plan JSON。它拒绝写进非空工作目录；关键写操作由 Animate 的 `inspect_timeline` 回读，文件存在/尺寸/帧数由 ffprobe 与解码预览检查复核，最后写 `run-result.json`。这些是结构回读，不是导演/美术验收。
 
 命令：
 
@@ -100,7 +100,7 @@ runner 做的固定步骤：新建 timeline → 设宽高/fps/背景 → 导入�
 
 合计 **10/10 镜头、240/240 回读检查、252 帧、269.5 秒**，没有手工时间轴编辑；每帧尺寸与预览帧数（24 fps，时长 0.5–1.5 秒）都由 ffprobe 复核。总览图见 [batch-10-overview.png](batch-10-overview.png)，机器可读明细见 [batch-10-summary.json](batch-10-summary.json)。总览图经图像审查：颜色/背景组合、方向、起点终点和 peak 位置均符合 plan。
 
-**失败与修复**：本轮第一次 shot-01 在 `inspect_timeline` 的读取上收到 EBUSY，runner 把它当空值，随后报 `Cannot read properties of undefined (reading 'layers')`；该失败现场保留在 `animate-automation-batch10/shots/shot-01-attempt1-read-ebusy/`。给只读操作加最多 3 次 EBUSY 重试后重跑 shot-01 通过，其余 9 个镜头一次通过。因此**严格首次无错是 9/10；修好 runner 后是 10/10**。按原先“至少 9/10、无手工时间轴编辑”的最低口径，本模板的 smoke batch 达标；但仍是同一个模板、同一套结构的有限证据，不把它当作对任意动画的 90% 承诺。
+**失败与修复**：本轮第一次 shot-01 在 `inspect_timeline` 的读取上收到 EBUSY，runner 把它当空值，随后报 `Cannot read properties of undefined (reading 'layers')`；该失败现场保留在 `animate-automation-batch10/shots/shot-01-attempt1-read-ebusy/`。给只读操作加最多 3 次 EBUSY 重试后重跑 shot-01 通过，其余 9 个镜头一次通过。因此**严格首次无错是 9/10；修好 runner 后是 10/10**。这只能记为“固定模板、修补 runner 并重跑后的 smoke 结构通过”，**不能宣布原 v0.1 的 90% 验收达成**：原口径要求把像素对比纳入自动 QA 并包含一轮自动修订；本轮失败是 EBUSY 读重试，不是自动 QA 修复，视觉判断也仍靠人看图。
 
 ### v0.6 之后的计划（部分已在 v0.7 完成）
 
@@ -120,7 +120,7 @@ runner 保留原 `hero` 单角色 plan 兼容，并增加两种结构：
 
 同一固定尺寸 630×350、24 fps、双层猫脸、3 个背景、每镜 2 个独立 actor；每镜 5 个关键帧，使用挤压/拉伸 scale、±8–10° 旋转、淡入 alpha 和多组 ease（sine/quad/cubic/quart/quint/expo）。10 份 plan 各自有单独的 workDir/FLA/抽帧/预览：
 
-- 最终 **10/10 镜头通过、740/740 自动检查通过、300 帧、合计 421.8 秒**；没有手工时间轴编辑。
+- 修素材和 runner 并**重跑后 10/10 镜头通过、740/740 自动结构检查通过、300 帧、合计 421.8 秒**；没有手工时间轴编辑。**首轮不是这样：duo-01 早期因 EBUSY 重跑；之后 9 个方案首轮只有 5 个通过、4 个失败（见下）。不能把重跑后的 10/10 当首轮通过率。**
 - 每个镜头 74 项检查：两个 actor 的每个关键帧位置 + scaleX/scaleY/rotation/alpha 的 motionKeyframes 读数、图层顺序、回读 span、符号实例、capture 帧数/尺寸/非冻结帧、contact sheet、ffmpeg/ffprobe 预览帧数等。
 - 总览：[v07-duo-overview.png](v07-duo-overview.png)；机器可读明细：[v07-summary.json](v07-summary.json) 的 `duoBatch`。总览已看图：双角色位置/配色、压缩伸展、旋转和 alpha 淡入与 plan 一致。
 - 本轮中 10 个 duo 并非一路无错：首次批量 5 成功、4 失败（两张 bg-mint 缺素材拷贝；duo-06 两个 actor 共用同一文件导致 import_assets 报重复；duo-10 一次只读超时）。修 assets、import 路径去重、只读超时重试后 4 个都重跑成功。此前 duo-01 也因 EBUSY 丢结果重跑，最后改成从 `.animate-mcp/runs` 的 `.result.json` 恢复只读结果。
@@ -129,7 +129,7 @@ runner 保留原 `hero` 单角色 plan 兼容，并增加两种结构：
 
 `spark-01`：8 个独立 PNG（五角/十角星形爆开再收缩，每帧一个固定 symbol），24 fps，0.333 秒。全部 8 帧的 `inspect_timeline` 回读均为**一个元素、libraryItem 等于对应 `FX_Frame_0N`**；没有 tween。检查 27/27 通过，8 张真实抽帧，MP4 8 帧。总览：[v07-spark-01-contact-sheet.png](v07-spark-01-contact-sheet.png)。
 
-这里只跑了 1 个逐帧镜头（结构验证，不是 10 镜批量）；它证明序列路径和逐帧回读能工作，不代表任意逐帧手绘/任意帧数都已验证。v0.7 的通过率只能说 DUO 模板 10/10，不能把旧 batch-10 或 SPARK 混进同一个 90% 统计。
+这里只跑了 1 个逐帧镜头（结构验证，不是 10 镜批量）；它证明序列路径和逐帧回读能工作，不代表任意逐帧手绘/任意帧数都已验证。v0.7 的“10/10”是修素材/runner 后重跑的结果，不是无错首轮，也不能把旧 batch-10 或 SPARK 混进同一个 90% 统计。
 
 ## v0.8：SVG 拆件角色（watchmaker 29 件）
 
@@ -148,26 +148,36 @@ runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆
 - 帽 extra：`0° → -4.2° → +2.2° → 0° → 0°`
 - ease：sineInOut ×3，尾声 linear
 
-结果：**263/263 自动检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。自动检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、位置/rest 回读、layer order、capture/contact/preview 等。没有手工时间轴编辑；一次 runner 调用（含大量 EBUSY 只读恢复）约 142 秒。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
+结果：**329/329 自动结构回读检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、60 个 motion offset、位置/rest 回读、layer order、capture/contact/preview，以及 3 张解码 MP4 帧与合成源帧的 MAE ≤8（实测 0.649–0.652）和 corner RGB=255,255,255。没有手工时间轴编辑；一次 runner 调用（含大量 EBUSY 只读恢复）约 137.5 秒。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
 
-证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。
+证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)、[v08-watchmaker-nod-qa.metrics.json](v08-watchmaker-nod-qa.metrics.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。
 
 ## v0.9：partGroups 真嵌套符号 + watchmaker-look-01
 
 `partGroups: [{ name, instanceName, layers, pivot, keyframes, eases }]`：把一个 `partGroup` 里各层的顶层元素用 JSFL 全部选中，`document.convertToSymbol("movie clip", name, "center")`。真实 Animate 2020 的行为：
 
 - 新父 movie clip 落在被选层里**最上面**那层（本轮 11 个头部层 P13–P23 → `P23_sideburns` 是 host）；其余 10 个原层变空但层位保留，总层数仍是 29，顺序不变。
-- 父 symbol `Head_Look_Rig` 已打开回读：type=movie clip、内部 1 层、1 帧、**11 个 child instance**。这不再是 v0.8 的“12 个顶层部件同枢轴同步”，而是真正的 Symbol 嵌套：父 symbol 一个 instance 就带着 11 个子件走。
-- 随后对 host 的 single element `setTransformationPoint(450,480)` 并建单一 motion tween。`partActors` 仍可独立控制其他顶层部件（本轮 `P24_cap` 继续为独立 actor，给帽额外多 1.1° 的跟随）。
+- 父 symbol `Head_Look_Rig` 的内部回读现在写入 `run-result.json` 的 `partGroupInternals` 并作为检查项：type=movie clip、内部 1 层、1 帧、**11 个 child instance**，顺序 `13-ears.svg … 23-sideburns.svg`。这不再是 v0.8 的“12 个顶层部件同枢轴同步”，而是真正的 Symbol 嵌套：父 symbol 一个 instance 就带着 11 个子件走。
+- 随后对 host 的 single element `setTransformationPoint(450,480)` 并建单一 motion tween。`partActors` 仍可独立控制其他顶层部件（本轮 `P24_cap` 是独立 actor，帽的额外 1.1° 是人工另写的同步关键帧，不是自动父子跟随）。
 - `run_jsfl` 也可能在找临时 `.jsfl` 卸载时抛 EBUSY；runner 现在按错误里的路径去读同 stem 的 `.result.json`（本轮真实恢复过 `groups=1; missing=`）而不是重跑整个 convertToSymbol（重跑会再造 symbol）。
 
 ### watchmaker-look-01：第二段 36 帧微表演
 
-900×1200 @24fps，36 帧 / 1.5 秒，36 张抽帧；**103/103 自动检查通过**，约 77.4 秒。`partGroups[0]=Head_Look_Rig`（11 层、颈枢轴 450,480）；`partActors=[P24_cap → look_cap_mc]`（同枢轴）：
+900×1200 @24fps，36 帧 / 1.5 秒，36 张抽帧；**124/124 自动结构回读检查通过**，约 73.5 秒。`partGroups[0]=Head_Look_Rig`（11 层、颈枢轴 450,480）；`partActors=[P24_cap → look_cap_mc]`（同枢轴）：
 
 - 头组 rotation @ frame 1/9/18/27/36：`0 → -3.4° → +3.0° → -1.2° → 0`，sineInOut ×3 + 尾 linear
 - 帽子 rotation：`0 → -4.5° → +4.0° → -1.7° → 0`
 
-QA：F1 对原始拆件合成图 MAE=2.109 / changed=3.91%（同 v0.8 baseline）；F9 changed=7.31%，F18=7.13%，F27=4.69%，diff bbox 仅头部；F36 对 F1 为 **0 像素差**（回到静帧）。预览 900×1200 H.264 24fps 36 帧 1.500 秒。证据：[v09-watchmaker-look-contact-sheet.png](v09-watchmaker-look-contact-sheet.png)、[v09-watchmaker-look-compare.png](v09-watchmaker-look-compare.png)、[v09-watchmaker-look-preview.mp4](v09-watchmaker-look-preview.mp4)、[v09-summary.json](v09-summary.json)。
+QA：F1 对原始拆件合成图 MAE=2.109 / changed=3.91%（同 v0.8 baseline；参考图已入库为 [watchmaker-parts-reassembled-reference.png](watchmaker-parts-reassembled-reference.png)）；F9 changed=7.31%，F18=7.13%，F27=4.69%，diff bbox 仅头部；F36 对 F1 为 **0 像素差**（回到静帧）。预览 900×1200 H.264 24fps 36 帧 1.500 秒。证据：[v09-watchmaker-look-contact-sheet.png](v09-watchmaker-look-contact-sheet.png)、[v09-watchmaker-look-compare.png](v09-watchmaker-look-compare.png)、[v09-watchmaker-look-preview.mp4](v09-watchmaker-look-preview.mp4)、[v09-summary.json](v09-summary.json)、[v09-watchmaker-look-qa.metrics.json](v09-watchmaker-look-qa.metrics.json)。
 
 第一次运行在 `partGroups` 的 `run_jsfl` 被 EBUSY 中断（结果文件里 `groups=1; missing=` 已写好）；补上 result-file 恢复后重跑全部通过。边界：仅 1 个 parent group + 1 个独立 cap actor；不是递归多级层级、不是任意 90% 自动化；空掉的 10 个层位仍保留为占位。
+
+## 审查后修订：P0 透明预览黑底（2026-12-26）
+
+独立只读审查抓到真实成片缺陷：Animate 的 `capture_frame` PNG 带 alpha，旧 runner 把透明 PNG 直接交给 ffmpeg 的 `yuv420p`，**v0.8/v0.9 的 watchmaker MP4 实际是黑底**，而 contact sheet/像素对比先用白底 flatten，掩盖了问题。已复核：旧 MP4 解码首/中帧的多个背景采样点都是 RGB(0,0,0)，与 QA 的白底不一致。
+
+修复：`scripts/shot-runner.mjs` 在编码前用 `flattenOnColor(readPng(...), stage.backgroundColor)` 合成每张预览帧；watchmaker plan 的 stage 背景改为 `#FFFFFF` 以匹配原参考；ffmpeg 后用 ffmpeg 重新解码 MP4 的第 1、中、末帧，和合成源帧算 MAE，并检查无 `plan.background` 时左上角 RGB=预期背景。v0.9 的 124 项检查里，decoded 三项 MAE=0.646/0.668/0.672、corner=255,255,255，全部通过；v0.8 的 329 项重跑也通过（MAE 0.649–0.652）。旧的黑色预览证据已由新重跑覆盖，原失败现场保留在 `animate-automation-v0*/shots/*-before-p0-fix/`。
+
+同时修了审查报告里的校验缺口：partGroup 与 actors/sequence 层冲突、group.layers 必须连续、host 必须是最上层被选层、父 symbol 内部项数与顺序回读、自定义枢轴 actor 每个 keyframe 必须显式 rotation/不支持 scale；新增 motion offset 检查，枢轴容差改为 1px，EBUSY 恢复兼容 `.result.json` 的 unlink 路径。并纠正了文案：只有“固定模板修补后 smoke 结构通过”，不是原 90% 验收达成；“左右张望”改为“小幅左右轻摆”；自动检查指结构回读，视觉判断仍人工看图。参考图 `watchmaker-parts-reassembled-reference.png` 已入库（SHA-256 `a84b691529c029562a63bfccfaccb888374af686b19eaf633322db8d1e32807e`）。
+
+仍未验证（不要从 124/329 项通过外推）：ease 是否产生预期速度曲线、全部中间帧的轨迹/加速度、头颈接缝和遮挡/穿帮、保存后冷打开 FLA 再抽帧、SWF/HTML 实际播放；`publish` 的 `compilerOutput` 仍可能是 unavailable。像素 QA 仍是独立步骤，不是 runner 自动触发；参考图选择与视觉判断仍由人或审查模型完成。当前唯一多级证据仍是手工设计固定的 1 层 group；v0.10 不应急着做任意深度递归。

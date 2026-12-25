@@ -1,0 +1,149 @@
+{
+  "kind": "frame-comparison",
+  "tolerance": 8,
+  "tileWidth": 240,
+  "sheet": {
+    "width": 776,
+    "height": 1830
+  },
+  "summary": {
+    "pairCount": 5,
+    "allWithinTolerance": false,
+    "sizeMismatchCount": 0,
+    "maxMae": 6.280090740740741,
+    "maxChangedPercent": 7.30611111111111,
+    "averageMae": 3.5105081481481486
+  },
+  "pairs": [
+    {
+      "index": 0,
+      "label": "original vs look F1 rest",
+      "reference": "E:\\dsh-work\\character-designs\\watchmaker-1930\\watchmaker-parts-reassembled.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 2.108695679012346,
+        "rmse": 14.297355751378696,
+        "peakChannelDiff": 221,
+        "changedPixels": 42176,
+        "changedPercent": 3.9051851851851853,
+        "changedBoundingBox": {
+          "left": 259,
+          "top": 71,
+          "right": 640,
+          "bottom": 1141
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 1,
+      "label": "F1 vs look F9 -3.4deg",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\9-20261226-045407-660.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 6.280090740740741,
+        "rmse": 30.406625770393216,
+        "peakChannelDiff": 236,
+        "changedPixels": 78906,
+        "changedPercent": 7.30611111111111,
+        "changedBoundingBox": {
+          "left": 265,
+          "top": 71,
+          "right": 606,
+          "bottom": 523
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 2,
+      "label": "F1 vs look F18 +3.0deg",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\18-20261226-045409-766.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 5.9301256172839505,
+        "rmse": 29.211935520465804,
+        "peakChannelDiff": 236,
+        "changedPixels": 77012,
+        "changedPercent": 7.13074074074074,
+        "changedBoundingBox": {
+          "left": 293,
+          "top": 41,
+          "right": 632,
+          "bottom": 496
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 3,
+      "label": "F1 vs look F27 -1.2deg",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\27-20261226-045412-791.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 3.2336287037037037,
+        "rmse": 20.447693423905413,
+        "peakChannelDiff": 236,
+        "changedPixels": 50680,
+        "changedPercent": 4.692592592592593,
+        "changedBoundingBox": {
+          "left": 283,
+          "top": 71,
+          "right": 606,
+          "bottom": 506
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 4,
+      "label": "F1 vs look F36 rest",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\36-20261226-045414-908.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 0,
+        "rmse": 0,
+        "peakChannelDiff": 0,
+        "changedPixels": 0,
+        "changedPercent": 0,
+        "changedBoundingBox": null,
+        "identical": true
+      }
+    }
+  ]
+}

@@ -1,17 +1,17 @@
-﻿{
+{
     "kind":  "animate-v08-validation",
     "date":  "2026-12-26",
     "plan":  "watchmaker-nod-01",
     "stage":  "900x1200 @24fps",
     "frameCount":  30,
-    "elapsedMs":  141659,
+    "elapsedMs":  137528,
     "svgParts":  29,
     "movingParts":  12,
     "sharedHeadPivot":  {
                             "x":  450,
                             "y":  480
                         },
-    "checksPassed":  263,
+    "checksPassed":  329,
     "checksFailed":  0,
     "captures":  30,
     "preview":  {
@@ -22,6 +22,39 @@
                     "duration":  "1.250000",
                     "nb_frames":  "30"
                 },
+    "previewBackground":  "#ffffff",
+    "previewDecodeQa":  [
+                            {
+                                "frame":  1,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\preview-decode-qa\\frame-001.png",
+                                "mae":  0.651779938271605,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            },
+                            {
+                                "frame":  15,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\preview-decode-qa\\frame-015.png",
+                                "mae":  0.6510188271604939,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            },
+                            {
+                                "frame":  30,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\preview-decode-qa\\frame-030.png",
+                                "mae":  0.6492018518518519,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            }
+                        ],
     "rotationKeyframes":  {
                               "frames":  "1,7,13,20,30",
                               "headGroup":  "0,-3.2,1.6,0,0",
@@ -37,8 +70,7 @@
                                               "top":  71,
                                               "right":  640,
                                               "bottom":  1141
-                                          },
-                   "sizeMismatch":  null
+                                          }
                },
                {
                    "label":  "F1 vs nod F7",
@@ -49,8 +81,7 @@
                                               "top":  71,
                                               "right":  606,
                                               "bottom":  522
-                                          },
-                   "sizeMismatch":  null
+                                          }
                },
                {
                    "label":  "F1 vs nod F13",
@@ -61,23 +92,24 @@
                                               "top":  54,
                                               "right":  620,
                                               "bottom":  496
-                                          },
-                   "sizeMismatch":  null
+                                          }
                },
                {
                    "label":  "F1 vs nod F20 rest",
                    "mae":  0,
                    "changedPercent":  0,
-                   "changedBoundingBox":  null,
-                   "sizeMismatch":  null
+                   "changedBoundingBox":  null
                },
                {
                    "label":  "F1 vs nod F30 rest",
                    "mae":  0,
                    "changedPercent":  0,
-                   "changedBoundingBox":  null,
-                   "sizeMismatch":  null
+                   "changedBoundingBox":  null
                }
            ],
+    "baselineReference":  {
+                              "file":  "watchmaker-parts-reassembled-reference.png",
+                              "sha256":  "a84b691529c029562a63bfccfaccb888374af686b19eaf633322db8d1e32807e"
+                          },
     "note":  "Single 30-frame nod micro-performance; no nested parenting and only 12 of 29 parts move. Not a claim of general 90% animation."
 }

@@ -4,7 +4,7 @@ description: "在 Animate 2020 中用 animate-mcp 把分镜和已有素材搭成
 whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分镜/素材变成动画、批量生成同模板镜头，或需要已验证的 Animate authoring 操作顺序时加载。"
 ---
 
-# Animate 2020 自动搭镜头（v0.7）
+# Animate 2020 自动搭镜头（v0.9）
 
 这份技能来自一次真实的 24 帧测试：630×350、24 fps、平面图形角色从画面左侧弹到右侧，含 3 个图层、1 个影片剪辑和 1 段运动补间。操作全部通过 animate-mcp 的工具调用完成，没有手工拖 Animate 界面。它是已经验证的一条路，不是任意动画的万能生成器。
 
@@ -14,7 +14,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - 不碰用户已有文档。新镜头用 `open_document { type: "timeline" }` 新建，然后另存到新的项目路径。不要默认关闭或覆盖别人的打开的文档。
 - 每个写操作都显式带 `document`。`capture_frame` 没有 `document` 参数，它抓的是**当前 active document**；抓帧前用 `get_status` 确认 activeDocument 是本任务的文档。结束后只清理自己创建的文档。
 - 全用绝对路径。建议 `<shot>/assets/` 放输入，`<shot>/outputs/raw-v1/`、`<shot>/outputs/raw-v2/` 分开存每轮抽帧，旧 QA 不覆盖。
-- `import_assets` 直接接受 PNG、JPEG、GIF、WAV、MP3。需要 SVG 时先由设计阶段转成 PNG；本技能不负责凭空画角色。
+- `import_assets` 直接接受 PNG、JPEG、GIF、WAV、MP3；SVG 不走 `import_assets`，要用 v0.8 的 `svgParts` / JSFL `importFile` 路径导入。本技能不负责凭空画角色或拆分 SVG。
 
 ## 已验证的搭法（流程）
 
@@ -53,6 +53,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 ## 已踩过的坑
 
 - **EBUSY 不一定是失败**：`edit_timeline`、`edit_tween`、`edit_elements` 有时在动作已经生效后返回 `EBUSY: resource busy or locked, unlink ...jsfl`。先用 `inspect_timeline` 查文档状态，确认没生效再重试；不要盲目重复可能改两次的操作。报错里的 `.jsfl` 路径同目录下的 `.result.json` 可能已经写好，只读结果可以从那里恢复；写操作仍要用回读验证。
+- **透明 PNG 直接编码 mp4 会变黑底**：`capture_frame` 的 PNG 带 alpha（即使 FLA 设了背景色也可能是透明）；contact sheet 自动铺白底会掩盖它。编码前必须按 `stage.backgroundColor` 做 alpha 合成再送 ffmpeg，并解码成片第 1/中/末帧核对背景与源帧 MAE（v0.9 修复后检查 =0.646–0.672，阈值 8）。
 - `edit_tween createTween` 报 `Frame beyond timeline length`：先用 `setSpanLength` 把层延长到终点帧。
 - `edit_tween createTween` 报缺 `instance`：先给影片剪辑实例设唯一名称。
 - `setEase` 的 name 不接受空格；用 `sineOut` / `sineIn` 这类 camelCase 预设。
@@ -74,7 +75,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **图层**：manifest 的顺序是底→顶；层名用纯 ASCII 字母数字下划线（`addLayer` 会把 hyphen 等自动改成 `_`，而 `renameLayer` 的默认层不一样）。
 - **批量 add 的坑**：一次 `edit_elements` 传 29 个 add op，真实 Animate 只正确落了前 7 个，第 8 个还出现错件/位置错误；改为一层一个 op 后 29/29 正确。涉及多层的写操作务必逐层回读。
 - **部件动画**：`partActors: [{layer,symbolName,instanceName,pivot:{x,y},keyframes,eases}]`。先对部件 `convert_to_symbol`（movie clip, center），再选 element 用 JSFL `document.setTransformationPoint({x,y})` 设枢轴（`document.selectNone(); element.selected=true; document.setTransformationPoint(...); document.selectNone();`）。然后用 `edit_tween createTween`。本轮 12 个头部部件共用颈枢轴 `(450,480)`，转动时它们像一块纸片一样点头。
-- **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动（不要和静帧中心比较）；要验 `transformationPoint` 保持在设定值，以及 `motionKeyframes[].values.Rotation_Z` 等于预期。rotation=0 的帧 x/y 会回到原值。
+- **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动（不要和静帧中心比较）；要验 `transformationPoint` 保持在设定值，以及 `motionKeyframes[].values.Rotation_Z` 等于预期。自定义 pivot 的每个 keyframe 都显式写 `rotation`，因为 createTween 会继承上一帧的角度，省略会让“是不是 rest 帧”的判断出错；当前 runner 还禁止 pivot+scale。
 - 30 帧示例：整组 rotation 在 frame `1/7/13/20/30` 为 `0 → -3.2 → +1.6 → 0 → 0`，帽额外 `0 → -4.2 → +2.2 → 0 → 0`，用 sineInOut 缓动。终帧与静帧完全一致；运动 diff bbox 只在头部（y 71–522）。
 
 ## v0.9 扩展：partGroups 嵌套符号群组
@@ -83,7 +84,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **验证嵌套**：`convertToSymbol` 后，host 层的 libraryItem 应等于 group.name；其余层 elements=0；父 symbol 内部用 JSFL 查 `item.timeline.layers[0].frames[0].elements.length` 应是子件数（watchmaker `Head_Look_Rig`=11）。只看根层不够。
 - `run_jsfl` 也可能 EBUSY（本次在 `convertToSymbol` 群组调用）；报错里的 `.jsfl` 同 stem 的 `.result.json` 若已有值（如 `groups=1; missing=`）就从磁盘恢复结果；**不要重跑 convertToSymbol**，否则会再造 symbol。
 - 真 group 后统一旋转即可；若某个部件要额外次级运动，把它留在 group 外成为独立 partActor（本轮 `P24_cap` 留外，头组 11 件在 `Head_Look_Rig` 里）。
-- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；103/103 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。
+- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；124/124 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。v0.9.1 的预览已经按白底重新合成并验证解码帧。
 
 ## 不要在此版本假设
 

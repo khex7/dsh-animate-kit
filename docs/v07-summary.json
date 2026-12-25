@@ -1,4 +1,4 @@
-﻿{
+{
     "kind":  "animate-v07-validation",
     "date":  "2026-12-26",
     "runner":  "scripts/shot-runner.mjs",
@@ -244,5 +244,19 @@
                                                    }
                                                ]
                       },
-    "note":  "v0.7 limited-template evidence only; not general arbitrary animation automation."
+    "note":  "v0.7 limited-template evidence only; not general arbitrary animation automation.",
+    "attemptAccounting":  {
+                              "firstPassClean":  false,
+                              "initialNineShotBatch":  {
+                                                           "passed":  5,
+                                                           "failed":  4,
+                                                           "note":  "after duo-01 was separately brought to pass; first failure was missing bg-mint assets, duplicate import path and one read timeout"
+                                                       },
+                              "afterFixes":  {
+                                                 "passed":  10,
+                                                 "failed":  0
+                                             },
+                              "original90DefinitionMet":  false,
+                              "note":  "Final 10/10 is post-fix/post-rerun. Original v0.1 90% baseline requires automatic pixel QA and an automatic QA revision loop; neither is claimed here."
+                          }
 }

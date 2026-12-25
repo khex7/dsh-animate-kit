@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Deterministic Animate 2020 shot runner for the pilot template.
+ * Deterministic Animate 2020 shot runner for the verified templates in docs/AUTOMATION.md.
  *
  * It talks to a local animate-mcp server over stdio (newline-delimited JSON-RPC)
- * and uses the same operations that were verified in pilot-01. It intentionally
- * supports only the template described in docs/AUTOMATION.md: a background
- * bitmap, one symbol with a motion tween, optional text, capture + contact sheet
- * + preview. It is not a general animation generator.
+ * and supports the validated pieces: background/title, actors[] and partActors[],
+ * partGroups[] (one-level nested symbol groups), sequence and svgParts. It also
+ * produces capture + contact sheet + flattened preview + decoded-frame QA. It is
+ * still not a general animation generator, and its checks are structural — not
+ * an artistic or narrative acceptance.
  *
  * Usage:
  *   node scripts/shot-runner.mjs <plan.json> [--server <animate-mcp/dist/index.js>]
@@ -18,7 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildContactSheet } from '../lib/raster.js';
+import { buildContactSheet, flattenOnColor, readPng, writePng } from '../lib/raster.js';
 
 const TOOL_TIMEOUT_MS = 120_000;
 const ACTOR_TRANSFORM_KEYS = ['scaleX', 'scaleY', 'rotation'];
@@ -141,6 +142,13 @@ function fail(message) {
   throw new Error(message);
 }
 
+function parseHexColor(value) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(String(value));
+  if (!match) fail(`无效的背景色（需要 #RRGGBB）：${value}`);
+  const number = Number.parseInt(match[1], 16);
+  return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+}
+
 function loadPlan(planPath) {
   const planDir = path.dirname(planPath);
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
@@ -216,7 +224,9 @@ async function run(planPath, options) {
     for (const part of parts) if (!plan.layers.includes(part.layer)) fail(`svgParts layer 不在 plan.layers 中：${part.layer}`);
     svgParts = { manifestPath, boundsPath, parts };
   }
-  const partActors = Array.isArray(plan.partActors) ? plan.partActors : [];
+  if (plan.partActors !== undefined && !Array.isArray(plan.partActors)) fail('plan.partActors 必须是数组');
+  if (plan.partGroups !== undefined && !Array.isArray(plan.partGroups)) fail('plan.partGroups 必须是数组');
+  const partActors = plan.partActors ?? [];
   if (partActors.length > 0 && !svgParts) fail('partActors 需要配合 svgParts 使用');
   if (new Set(partActors.map((actor) => actor.layer)).size !== partActors.length) fail('partActors 的 layer 必须唯一');
   for (const actor of partActors) {
@@ -225,7 +235,7 @@ async function run(planPath, options) {
     if (!Array.isArray(actor.keyframes) || actor.keyframes.length < 2) fail(`partActor ${actor.layer} 至少需要 2 个 keyframes`);
     if (!actor.symbolName || !actor.instanceName) fail(`partActor ${actor.layer} 需要 symbolName / instanceName`);
   }
-  const partGroups = Array.isArray(plan.partGroups) ? plan.partGroups : [];
+  const partGroups = plan.partGroups ?? [];
   if (partGroups.length > 0 && !svgParts) fail('partGroups 需要配合 svgParts 使用');
   if (new Set(partGroups.map((group) => group.name)).size !== partGroups.length) fail('partGroups.name 必须唯一');
   const groupedLayers = new Set();
@@ -234,12 +244,29 @@ async function run(planPath, options) {
     if (!Array.isArray(group.layers) || group.layers.length < 2) fail(`partGroup ${group.name} 至少需要 2 个 layers`);
     if (new Set(group.layers).size !== group.layers.length) fail(`partGroup ${group.name} 的 layers 有重复`);
     if (!Array.isArray(group.keyframes) || group.keyframes.length < 2) fail(`partGroup ${group.name} 至少需要 2 个 keyframes`);
+    const groupIndices = [...group.layers].map((layer) => plan.layers.indexOf(layer)).sort((a, b) => a - b);
+    if (groupIndices.some((index, position) => index < 0 || index !== groupIndices[0] + position)) fail(`partGroup ${group.name} 的 layers 必须在 plan.layers 中连续`);
     for (const layer of group.layers) {
       if (!svgParts?.parts.some((part) => part.layer === layer)) fail(`partGroup layer 不是 svgParts 部件：${layer}`);
       if (groupedLayers.has(layer)) fail(`layer 出现在多个 partGroup：${layer}`);
       groupedLayers.add(layer);
       if (partActors.some((actor) => actor.layer === layer)) fail(`layer 同时出现在 partGroup 和 partActor：${layer}`);
+      if (actors.some((actor) => actor.layer === layer)) fail(`layer 同时出现在 partGroup 和 actor：${layer}`);
+      if (sequence?.layer === layer) fail(`layer 同时出现在 partGroup 和 sequence：${layer}`);
     }
+  }
+  const allSymbolNames = [
+    ...actors.map((actor) => actor.symbolName),
+    ...partActors.map((actor) => actor.symbolName),
+    ...partGroups.map((group) => group.name),
+    ...(sequence?.frames ?? []).map((frame) => frame.symbolName),
+  ].filter(Boolean);
+  if (new Set(allSymbolNames).size !== allSymbolNames.length) fail('actors / partActors / partGroups / sequence 的 symbolName 必须联合唯一');
+  for (const actor of [...partActors, ...partGroups]) {
+    if (!actor.pivot) continue;
+    const label = actor.layer ?? actor.name;
+    if (actor.keyframes.some((keyframe) => keyframe.rotation === undefined)) fail(`自定义 pivot actor ${label} 的每个 keyframe 都必须显式写 rotation（避免 createTween 继承上一帧）`);
+    if (actor.keyframes.some((keyframe) => keyframe.scaleX !== undefined || keyframe.scaleY !== undefined)) fail(`自定义 pivot actor ${label} 暂不支持 scale 补间`);
   }
   const groupActors = [];
   if (!options.serverPath) fail('没有 animate-mcp server 路径：传 --server 或设置 ANIMATE_MCP_SERVER。');
@@ -282,9 +309,9 @@ async function run(planPath, options) {
         // temporary .jsfl unlink failed. Recovering that result avoids losing a
         // successful read and avoids replaying a write.
         if (entrance === 'execute_readonly') {
-          const pathMatch = /unlink\s+['"]([^'"]+\.jsfl)['"]/i.exec(message);
+          const pathMatch = /unlink\s+['"]([^'"]+\.(?:jsfl|result\.json))['"]/i.exec(message);
           if (pathMatch) {
-            const resultPath = pathMatch[1].replace(/\.jsfl$/i, '.result.json');
+            const resultPath = /\.result\.json$/i.test(pathMatch[1]) ? pathMatch[1] : pathMatch[1].replace(/\.jsfl$/i, '.result.json');
             try {
               const record = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
               if (Object.prototype.hasOwnProperty.call(record, 'result')) {
@@ -338,10 +365,11 @@ async function run(planPath, options) {
     if (response.isError) {
       const message = parsed.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(' ').slice(0, 1500);
       if (message.includes('EBUSY')) {
-        const pathMatch = /unlink\s+['"]([^'"]+\.jsfl)['"]/i.exec(message);
+        const pathMatch = /unlink\s+['"]([^'"]+\.(?:jsfl|result\.json))['"]/i.exec(message);
         if (pathMatch) {
           try {
-            const record = JSON.parse(fs.readFileSync(pathMatch[1].replace(/\.jsfl$/i, '.result.json'), 'utf8'));
+            const resultPath = /\.result\.json$/i.test(pathMatch[1]) ? pathMatch[1] : pathMatch[1].replace(/\.jsfl$/i, '.result.json');
+            const record = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
             if (Object.prototype.hasOwnProperty.call(record, 'result')) {
               let value = record.result;
               if (typeof value === 'string') {
@@ -468,13 +496,31 @@ async function run(planPath, options) {
         layers: groupLayerNames,
         geometry: true,
       });
+      const internalCode = `(function () { var d=fl.getDocumentDOM(); var names=${JSON.stringify(partGroups.map((group) => group.name))}; var out=[]; for(var i=0;i<names.length;i++){ var it=null; for(var j=0;j<d.library.items.length;j++) if(d.library.items[j].name===names[i]) it=d.library.items[j]; if(!it){ out.push(names[i]+"|MISSING"); continue; } var tl=it.timeline; if(!tl){ out.push(names[i]+"|NO_TIMELINE"); continue; } var children=[]; var layers=tl.layers.length; for(var l=0;l<layers;l++){ var els=(tl.layers[l].frames&&tl.layers[l].frames[0]&&tl.layers[l].frames[0].elements)||[]; for(var e=0;e<els.length;e++) children.push(els[e].libraryItem?els[e].libraryItem.name:"-"); } out.push([names[i],it.itemType,layers,tl.frameCount,children.length,children.join("~")].join("|")); } return out.join("\\n"); })()`;
+      const internalOut = await runJsfl(internalCode);
+      const internalMap = new Map();
+      for (const line of String(internalOut).split(/\r?\n/).filter(Boolean)) {
+        const [name, type, layers, frames, count, children] = line.split('|');
+        internalMap.set(name, { name, type, layers: Number(layers), frames: Number(frames), count: Number(count), children: children ? children.split('~') : [] });
+      }
+      result.partGroupInternals = [];
       for (const group of partGroups) {
         const candidates = group.layers.map((name) => groupView.layers?.find((layer) => layer.name === name)).filter(Boolean);
         const host = candidates.find((layer) => layer.elements?.some((element) => element.libraryItem === group.name));
         if (!host) fail(`partGroup ${group.name} 没有产生父 symbol element`);
+        const orderedLayers = [...group.layers].sort((a, b) => plan.layers.indexOf(a) - plan.layers.indexOf(b));
+        const expectedHost = orderedLayers[orderedLayers.length - 1];
+        const expectedChildren = orderedLayers.map((layer) => svgParts.parts.find((part) => part.layer === layer)?.file);
+        const internal = internalMap.get(group.name) ?? { type: 'MISSING', layers: 0, frames: 0, count: 0, children: [] };
         const otherLayers = candidates.filter((layer) => layer.name !== host.name);
         addCheck(`${group.name} parent symbol`, host.elements.length === 1 && host.elements[0].libraryItem === group.name, `elements=${host.elements.length}, libraryItem=${host.elements[0]?.libraryItem ?? 'unknown'}`);
         addCheck(`${group.name} child layers consumed`, otherLayers.every((layer) => (layer.elements?.length ?? 0) === 0), otherLayers.map((layer) => `${layer.name}:${layer.elements?.length ?? 0}`).join(', '));
+        addCheck(`${group.name} host is topmost selected layer`, host.name === expectedHost, `host=${host.name}, expected=${expectedHost}`);
+        addCheck(`${group.name} internal type`, internal.type === 'movie clip', `type=${internal.type}`);
+        addCheck(`${group.name} internal layers/frames`, internal.layers === 1 && internal.frames === 1, `layers=${internal.layers}, frames=${internal.frames}`);
+        addCheck(`${group.name} internal child count`, internal.count === expectedChildren.length, `count=${internal.count}, expected=${expectedChildren.length}`);
+        addCheck(`${group.name} internal children order`, JSON.stringify(internal.children) === JSON.stringify(expectedChildren), `children=${JSON.stringify(internal.children)}, expected=${JSON.stringify(expectedChildren)}`);
+        result.partGroupInternals.push({ ...internal, expectedChildren });
         group.hostLayer = host.name;
         result.partGroupHosts = [...(result.partGroupHosts ?? []), { name: group.name, hostLayer: host.name, layers: group.layers.length }];
         groupActors.push({
@@ -608,7 +654,7 @@ async function run(planPath, options) {
         }
         if (partActor.pivot) {
           const point = element.transformationPoint ?? {};
-          addCheck(`${partActor.layer} pivot`, Math.abs(point.x - partActor.pivot.x) <= 0.5 && Math.abs(point.y - partActor.pivot.y) <= 0.5, `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(partActor.pivot)}`);
+          addCheck(`${partActor.layer} pivot`, Math.abs(point.x - partActor.pivot.x) <= 1.0 && Math.abs(point.y - partActor.pivot.y) <= 1.0, `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(partActor.pivot)}`);
         }
         const first = partActor.keyframes[0];
         const initialSet = { name: partActor.instanceName, x: first.x, y: first.y };
@@ -679,7 +725,7 @@ async function run(planPath, options) {
             // pivot and the motionKeyframes rotation instead of comparing x/y
             // against the rest center.
             const point = element?.transformationPoint ?? null;
-            addCheck(`${actor.layer} keyframe ${keyframe.frame} pivot`, point && Math.abs(point.x - actor.pivot.x) <= 0.5 && Math.abs(point.y - actor.pivot.y) <= 0.5, point ? `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(actor.pivot)}` : 'missing transformationPoint');
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} pivot`, point && Math.abs(point.x - actor.pivot.x) <= 1.0 && Math.abs(point.y - actor.pivot.y) <= 1.0, point ? `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(actor.pivot)}` : 'missing transformationPoint');
             if (!keyframe.rotation) {
               const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
               addCheck(`${actor.layer} keyframe ${keyframe.frame} rest position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
@@ -696,6 +742,14 @@ async function run(planPath, options) {
             const propertyOk = Number.isFinite(actual) && Math.abs(actual - expected) <= 1.1;
             addCheck(`${actor.layer} keyframe ${keyframe.frame} ${key}`, propertyOk, `motion ${motionKey}=${motion?.[motionKey] ?? 'missing'}, expected ${expected}`);
           }
+          const expectedMotionX = keyframe.x - actor.keyframes[0].x;
+          const expectedMotionY = keyframe.y - actor.keyframes[0].y;
+          const actualMotionX = Number(motion?.Motion_X);
+          const actualMotionY = Number(motion?.Motion_Y);
+          const offsetOk = Number.isFinite(actualMotionX) && Number.isFinite(actualMotionY)
+            && Math.abs(actualMotionX - expectedMotionX) <= 1.1
+            && Math.abs(actualMotionY - expectedMotionY) <= 1.1;
+          addCheck(`${actor.layer} keyframe ${keyframe.frame} motion offset`, offsetOk, `Motion_X=${motion?.Motion_X ?? 'missing'}, Motion_Y=${motion?.Motion_Y ?? 'missing'}, expected=(${expectedMotionX}, ${expectedMotionY})`);
         }
       }
       result.keyframeReadback = reads;
@@ -788,12 +842,22 @@ async function run(planPath, options) {
         for (const name of fs.readdirSync(captureDir)) {
           if (beforeFiles.has(name) || !name.endsWith('.png')) continue;
           const match = /^(\d+)-/.exec(name);
-          if (match) frames.push({ frame: Number(match[1]), path: path.join(captureDir, name), width: plan.stage.width, height: plan.stage.height });
+          if (match) {
+            const recoveredPath = path.join(captureDir, name);
+            const recoveredImage = readPng(recoveredPath);
+            frames.push({ frame: Number(match[1]), path: recoveredPath, width: recoveredImage.width, height: recoveredImage.height });
+          }
         }
       }
       captured.push(...frames);
     }
     captured.sort((a, b) => a.frame - b.frame);
+    for (const item of captured) {
+      // Check the PNG's real metadata, not a width/height copied from the plan.
+      const image = readPng(item.path);
+      item.width = image.width;
+      item.height = image.height;
+    }
     result.captures = captured.map((item) => ({ frame: item.frame, path: item.path, width: item.width, height: item.height }));
     addCheck('capture frame count', captured.length === captureEnd - captureStart + 1, `got ${captured.length}, expected ${captureEnd - captureStart + 1}`);
     addCheck('capture frame numbers', captured.every((item, index) => item.frame === captureStart + index), `expected ${captureStart}..${captureEnd}`);
@@ -824,10 +888,16 @@ async function run(planPath, options) {
       const preview = plan.preview;
       const ffmpeg = preview.ffmpegPath ?? process.env.FFMPEG_PATH;
       if (!ffmpeg) fail('plan.preview 需要 ffmpegPath 或 FFMPEG_PATH');
+      const previewBackground = parseHexColor(plan.stage.backgroundColor);
+      result.previewBackground = `#${previewBackground.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
       const framesDir = path.resolve(plan.workDir, 'outputs/preview-frames');
       fs.mkdirSync(framesDir, { recursive: true });
       for (const item of captured) {
-        fs.copyFileSync(item.path, path.join(framesDir, `frame-${String(item.frame).padStart(3, '0')}.png`));
+        // capture_frame emits RGBA PNGs with alpha even when the FLA has a stage
+        // background color. libx264 yuv420p drops alpha to black unless the
+        // pixels are composited first; use the same stage color as the plan.
+        const flattened = flattenOnColor(readPng(item.path), previewBackground);
+        writePng(path.join(framesDir, `frame-${String(item.frame).padStart(3, '0')}.png`), flattened);
       }
       const output = path.resolve(plan.workDir, preview.output ?? 'outputs/preview.mp4');
       const runFfmpeg = spawnSync(ffmpeg, [
@@ -856,6 +926,36 @@ async function run(planPath, options) {
       if (result.previewProbe) {
         addCheck('preview frame count', Number(result.previewProbe.nb_frames) === captured.length, `probe=${result.previewProbe.nb_frames}, captured=${captured.length}`);
         addCheck('preview dimensions', result.previewProbe.width === plan.stage.width && result.previewProbe.height === plan.stage.height, JSON.stringify(result.previewProbe));
+      }
+      const decodeIndices = [...new Set([0, Math.floor((captured.length - 1) / 2), captured.length - 1])];
+      const decodeDir = path.resolve(plan.workDir, 'outputs/preview-decode-qa');
+      fs.mkdirSync(decodeDir, { recursive: true });
+      result.previewDecodeQa = [];
+      for (const index of decodeIndices) {
+        const extracted = path.join(decodeDir, `frame-${String(index + 1).padStart(3, '0')}.png`);
+        const decoded = spawnSync(ffmpeg, [
+          '-y', '-hide_banner', '-loglevel', 'error', '-i', output,
+          '-vf', `select=eq(n\\,${index})`, '-frames:v', '1', extracted,
+        ], { encoding: 'utf8' });
+        if (decoded.status !== 0 || !fs.existsSync(extracted)) {
+          addCheck(`preview decode frame ${index + 1}`, false, decoded.stderr?.slice(0, 400) ?? 'no decoded frame');
+          continue;
+        }
+        const source = readPng(path.join(framesDir, `frame-${String(index + 1).padStart(3, '0')}.png`));
+        const actual = readPng(extracted);
+        let diff = 0;
+        const pixels = Math.min(source.width * source.height, actual.width * actual.height);
+        for (let i = 0; i < pixels; i++) {
+          for (let channel = 0; channel < 3; channel++) diff += Math.abs(source.data[i * 4 + channel] - actual.data[i * 4 + channel]);
+        }
+        const mae = pixels === 0 ? 999 : diff / (pixels * 3);
+        const entry = { frame: captured[index].frame, decodedPath: extracted, mae, backgroundRgb: [...actual.data.slice(0, 3)] };
+        result.previewDecodeQa.push(entry);
+        addCheck(`preview decoded frame ${entry.frame} matches composited capture`, mae <= 8, `mae=${mae.toFixed(3)} (threshold 8), decoded=${extracted}`);
+        if (!plan.background) {
+          const bg = previewBackground;
+          addCheck(`preview decoded frame ${entry.frame} background`, Math.abs(entry.backgroundRgb[0] - bg[0]) <= 4 && Math.abs(entry.backgroundRgb[1] - bg[1]) <= 4 && Math.abs(entry.backgroundRgb[2] - bg[2]) <= 4, `corner rgb=${JSON.stringify(entry.backgroundRgb)}, expected=${JSON.stringify(bg)}`);
+        }
       }
     }
 

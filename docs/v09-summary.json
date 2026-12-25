@@ -1,10 +1,10 @@
-﻿{
+{
     "kind":  "animate-v09-validation",
     "date":  "2026-12-26",
     "plan":  "watchmaker-look-01",
     "stage":  "900x1200 @24fps",
     "frameCount":  36,
-    "elapsedMs":  77358,
+    "elapsedMs":  73458,
     "svgParts":  29,
     "partGroups":  [
                        {
@@ -37,7 +37,42 @@
                                                  }
                        }
                    ],
-    "checksPassed":  103,
+    "partGroupInternals":  [
+                               {
+                                   "name":  "Head_Look_Rig",
+                                   "type":  "movie clip",
+                                   "layers":  1,
+                                   "frames":  1,
+                                   "count":  11,
+                                   "children":  [
+                                                    "13-ears.svg",
+                                                    "14-head-base.svg",
+                                                    "15-eyebrows.svg",
+                                                    "16-eyes.svg",
+                                                    "17-nose.svg",
+                                                    "18-glasses.svg",
+                                                    "19-moustache-left.svg",
+                                                    "20-moustache-right.svg",
+                                                    "21-mouth-goatee.svg",
+                                                    "22-loupe.svg",
+                                                    "23-sideburns.svg"
+                                                ],
+                                   "expectedChildren":  [
+                                                            "13-ears.svg",
+                                                            "14-head-base.svg",
+                                                            "15-eyebrows.svg",
+                                                            "16-eyes.svg",
+                                                            "17-nose.svg",
+                                                            "18-glasses.svg",
+                                                            "19-moustache-left.svg",
+                                                            "20-moustache-right.svg",
+                                                            "21-mouth-goatee.svg",
+                                                            "22-loupe.svg",
+                                                            "23-sideburns.svg"
+                                                        ]
+                               }
+                           ],
+    "checksPassed":  124,
     "checksFailed":  0,
     "captures":  36,
     "preview":  {
@@ -48,6 +83,39 @@
                     "duration":  "1.500000",
                     "nb_frames":  "36"
                 },
+    "previewBackground":  "#ffffff",
+    "previewDecodeQa":  [
+                            {
+                                "frame":  1,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\preview-decode-qa\\frame-001.png",
+                                "mae":  0.6464246913580247,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            },
+                            {
+                                "frame":  18,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\preview-decode-qa\\frame-018.png",
+                                "mae":  0.6680623456790123,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            },
+                            {
+                                "frame":  36,
+                                "decodedPath":  "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\preview-decode-qa\\frame-036.png",
+                                "mae":  0.6724067901234568,
+                                "backgroundRgb":  [
+                                                      255,
+                                                      255,
+                                                      255
+                                                  ]
+                            }
+                        ],
     "qa":  [
                {
                    "label":  "original vs look F1 rest",
@@ -100,5 +168,9 @@
                    "changedBoundingBox":  null
                }
            ],
+    "baselineReference":  {
+                              "file":  "watchmaker-parts-reassembled-reference.png",
+                              "sha256":  "a84b691529c029562a63bfccfaccb888374af686b19eaf633322db8d1e32807e"
+                          },
     "note":  "Second 36-frame micro-performance with one true nested parent movie clip and one separately driven cap. Not a general 90% claim."
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { buildContactSheet, buildCompareSheet } from '../lib/raster.js';
+import { buildContactSheet, buildCompareSheet, flattenOnColor } from '../lib/raster.js';
 
 function solidPng(width, height, rgba) {
   const png = new PNG({ width, height });
@@ -150,4 +150,20 @@ test('alpha is flattened to white and dimension mismatches are reported without 
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('flattenOnColor composites transparent capture pixels on the configured stage background', () => {
+  const transparent = solidPng(2, 2, [0, 0, 0, 0]);
+  const cream = flattenOnColor(transparent, [245, 241, 228]);
+  assert.equal(cream.data[3], 255);
+  assert.deepEqual([...cream.data.subarray(0, 3)], [245, 241, 228]);
+
+  setPixel(transparent, 0, 0, [255, 0, 0, 128]);
+  const half = flattenOnColor(transparent, [245, 241, 228]);
+  const alpha = 128 / 255;
+  assert.deepEqual([...half.data.subarray(0, 3)], [
+    Math.round(255 * alpha + 245 * (1 - alpha)),
+    Math.round(241 * (1 - alpha)),
+    Math.round(228 * (1 - alpha)),
+  ]);
 });

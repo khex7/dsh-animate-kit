@@ -1,0 +1,144 @@
+{
+  "kind": "frame-comparison",
+  "tolerance": 8,
+  "tileWidth": 240,
+  "sheet": {
+    "width": 776,
+    "height": 1830
+  },
+  "summary": {
+    "pairCount": 5,
+    "allWithinTolerance": false,
+    "sizeMismatchCount": 0,
+    "maxMae": 6.040502160493827,
+    "maxChangedPercent": 7.178518518518519,
+    "averageMae": 2.417870925925926
+  },
+  "pairs": [
+    {
+      "index": 0,
+      "label": "original vs nod F1 rest",
+      "reference": "E:\\dsh-work\\character-designs\\watchmaker-1930\\watchmaker-parts-reassembled.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 2.1090805555555554,
+        "rmse": 14.297697032462912,
+        "peakChannelDiff": 221,
+        "changedPixels": 42192,
+        "changedPercent": 3.9066666666666667,
+        "changedBoundingBox": {
+          "left": 259,
+          "top": 71,
+          "right": 640,
+          "bottom": 1141
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 1,
+      "label": "F1 vs nod F7",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\7-20261226-045650-210.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 6.040502160493827,
+        "rmse": 29.616899210200256,
+        "peakChannelDiff": 236,
+        "changedPixels": 77528,
+        "changedPercent": 7.178518518518519,
+        "changedBoundingBox": {
+          "left": 267,
+          "top": 71,
+          "right": 606,
+          "bottom": 522
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 2,
+      "label": "F1 vs nod F13",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\13-20261226-045651-621.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 3.939771913580247,
+        "rmse": 22.81345836140166,
+        "peakChannelDiff": 236,
+        "changedPixels": 58991,
+        "changedPercent": 5.46212962962963,
+        "changedBoundingBox": {
+          "left": 293,
+          "top": 54,
+          "right": 620,
+          "bottom": 496
+        },
+        "identical": false
+      }
+    },
+    {
+      "index": 3,
+      "label": "F1 vs nod F20 rest",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\20-20261226-045653-315.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 0,
+        "rmse": 0,
+        "peakChannelDiff": 0,
+        "changedPixels": 0,
+        "changedPercent": 0,
+        "changedBoundingBox": null,
+        "identical": true
+      }
+    },
+    {
+      "index": 4,
+      "label": "F1 vs nod F30 rest",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\30-20261226-045656-531.png",
+      "ok": true,
+      "error": null,
+      "size": {
+        "width": 900,
+        "height": 1200
+      },
+      "metrics": {
+        "tolerance": 8,
+        "mae": 0,
+        "rmse": 0,
+        "peakChannelDiff": 0,
+        "changedPixels": 0,
+        "changedPercent": 0,
+        "changedBoundingBox": null,
+        "identical": true
+      }
+    }
+  ]
+}
