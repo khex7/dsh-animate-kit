@@ -21,6 +21,14 @@ import { fileURLToPath } from 'node:url';
 import { buildContactSheet } from '../lib/raster.js';
 
 const TOOL_TIMEOUT_MS = 120_000;
+const ACTOR_TRANSFORM_KEYS = ['scaleX', 'scaleY', 'rotation'];
+const ACTOR_TWEEN_KEYS = ['scaleX', 'scaleY', 'rotation', 'alpha'];
+const MOTION_VALUE_BY_TWEEN_KEY = {
+  scaleX: 'Scale_X',
+  scaleY: 'Scale_Y',
+  rotation: 'Rotation_Z',
+  alpha: 'Alpha_Amount',
+};
 
 class McpStdioClient {
   constructor({ serverPath, cwd }) {
@@ -171,6 +179,21 @@ function pngSignature(filePath) {
 
 async function run(planPath, options) {
   const plan = loadPlan(planPath);
+  const actors = Array.isArray(plan.actors) && plan.actors.length > 0 ? plan.actors : plan.hero ? [plan.hero] : [];
+  if (new Set(actors.map((actor) => actor.layer)).size !== actors.length) fail('actors 的 layer 必须唯一');
+  for (const actor of actors) {
+    if (!plan.layers.includes(actor.layer)) fail(`actor layer 不在 plan.layers 中：${actor.layer}`);
+    if (!Array.isArray(actor.keyframes) || actor.keyframes.length < 2) fail(`actor ${actor.layer} 至少需要 2 个 keyframes`);
+  }
+  const sequence = plan.sequence ?? null;
+  if (sequence) {
+    if (!plan.layers.includes(sequence.layer)) fail(`sequence.layer 不在 plan.layers 中：${sequence.layer}`);
+    if (actors.some((actor) => actor.layer === sequence.layer)) fail('sequence.layer 不能同时是 actor 层');
+    if (!Array.isArray(sequence.frames) || sequence.frames.length < 2) fail('sequence.frames 至少需要 2 帧');
+    if (sequence.frames.length !== plan.frameCount) fail('当前逐帧模板要求 sequence.frames.length === plan.frameCount');
+    if (new Set(sequence.frames.map((frame) => frame.symbolName)).size !== sequence.frames.length) fail('sequence.frames 的 symbolName 必须唯一');
+    for (const frame of sequence.frames) if (!frame.item || !frame.symbolName) fail('sequence frame 需要 item 和 symbolName');
+  }
   if (!options.serverPath) fail('没有 animate-mcp server 路径：传 --server 或设置 ANIMATE_MCP_SERVER。');
   if (!fs.existsSync(options.serverPath)) fail(`找不到 animate-mcp server：${options.serverPath}`);
   if (fs.existsSync(plan.workDir) && fs.readdirSync(plan.workDir).length > 0) {
@@ -207,6 +230,28 @@ async function run(planPath, options) {
     if (response.isError) {
       const message = parsed.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(' ').slice(0, 1500);
       if (message.includes('EBUSY')) {
+        // The read already produced an on-disk result in some cases; only the
+        // temporary .jsfl unlink failed. Recovering that result avoids losing a
+        // successful read and avoids replaying a write.
+        if (entrance === 'execute_readonly') {
+          const pathMatch = /unlink\s+['"]([^'"]+\.jsfl)['"]/i.exec(message);
+          if (pathMatch) {
+            const resultPath = pathMatch[1].replace(/\.jsfl$/i, '.result.json');
+            try {
+              const record = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+              if (Object.prototype.hasOwnProperty.call(record, 'result')) {
+                let value = record.result;
+                if (typeof value === 'string') value = JSON.parse(value);
+                ebusyWarnings.push(`${name}:result-recovered`);
+                result.steps.push({ step: name, ok: true, warning: 'EBUSY cleanup; recovered result from disk', recoveredFromDisk: true, at: new Date().toISOString() });
+                process.stdout.write(`  warn ${name}: EBUSY cleanup, recovered result from disk\n`);
+                return value;
+              }
+            } catch {
+              // Fall through to the retry path below.
+            }
+          }
+        }
         // Animate's JSFL launcher sometimes reports EBUSY while unlinking its
         // temporary file after the operation already ran. Do not retry here:
         // later read-back checks decide whether the effect is present.
@@ -217,17 +262,27 @@ async function run(planPath, options) {
       }
       throw new Error(`${name} failed: ${message}`);
     }
+    const parsedValue = parsed.length === 1 ? parsed[0] : parsed;
+    const failure = Array.isArray(parsedValue)
+      ? parsedValue.find((item) => item && item.failed)
+      : parsedValue && parsedValue.failed;
+    if (failure) throw new Error(`${name} reported failed: ${JSON.stringify(failure).slice(0, 1200)}`);
     pushStep(name);
-    return parsed.length === 1 ? parsed[0] : parsed;
+    return parsedValue;
   };
   const write = (name, args) => op('execute_write', name, args);
   const read = async (name, args) => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const value = await op('execute_readonly', name, args);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      let value;
+      try {
+        value = await op('execute_readonly', name, args);
+      } catch (error) {
+        if (!/timed out/i.test(String(error?.message ?? error))) throw error;
+      }
       if (value !== undefined) return value;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, Math.min(2500, 400 * 2 ** attempt)));
     }
-    fail(`read-only operation ${name} still got EBUSY after three attempts`);
+    fail(`read-only operation ${name} still failed after six attempts`);
   };
 
   const addCheck = (name, ok, detail) => {
@@ -259,7 +314,8 @@ async function run(planPath, options) {
       frameRate: plan.stage.frameRate,
       backgroundColor: plan.stage.backgroundColor,
     });
-    const imported = await write('import_assets', { document: documentName, paths: Object.values(plan.assetPaths) });
+    const assetPathsToImport = [...new Set(Object.values(plan.assetPaths))];
+    const imported = await write('import_assets', { document: documentName, paths: assetPathsToImport });
     result.libraryItems = imported?.items ?? imported;
 
     const before = await read('inspect_timeline', { document: documentName, timeline: 0, frame: 1, geometry: true });
@@ -277,27 +333,86 @@ async function run(planPath, options) {
       });
     }
 
-    if (plan.hero) {
-      const hero = plan.hero;
+    if (sequence) {
+      // Each source image is converted to its own symbol via a temporary layer,
+      // then a single instance per frame swaps to the matching symbol. This
+      // avoids duplicate stacked instances that adding directly to later
+      // keyframes would create.
+      for (const [index, spec] of sequence.frames.entries()) {
+        const tempLayer = `__seq_tmp_${String(index + 1).padStart(2, '0')}`;
+        const x = spec.x ?? sequence.x ?? 315;
+        const y = spec.y ?? sequence.y ?? 175;
+        await write('edit_timeline', { document: documentName, timeline: 0, ops: [{ op: 'addLayer', name: tempLayer }] });
+        await write('edit_elements', { document: documentName, timeline: 0, ops: [{ op: 'add', item: spec.item, layer: tempLayer, frame: 1, x, y }] });
+        await write('convert_to_symbol', {
+          document: documentName,
+          timeline: 0,
+          frame: 1,
+          elements: [{ layer: tempLayer, element: 0 }],
+          name: spec.symbolName,
+          type: 'movie clip',
+          registrationPoint: 'center',
+        });
+        await write('edit_timeline', { document: documentName, timeline: 0, ops: [{ op: 'deleteLayer', layer: tempLayer, confirm: true }] });
+      }
+      const first = sequence.frames[0];
       await write('edit_elements', {
         document: documentName,
         timeline: 0,
-        ops: [{ op: 'add', item: hero.item, layer: hero.layer, frame: 1, x: hero.addX, y: hero.addY }],
+        ops: [{
+          op: 'add',
+          item: first.symbolName,
+          layer: sequence.layer,
+          frame: 1,
+          x: first.x ?? sequence.x ?? 315,
+          y: first.y ?? sequence.y ?? 175,
+          set: { name: sequence.instanceName ?? 'fx_mc' },
+        }],
+      });
+      await write('edit_timeline', {
+        document: documentName,
+        timeline: 0,
+        ops: [{ op: 'setSpanLength', layer: sequence.layer, frame: 1, length: plan.frameCount }],
+      });
+      await write('edit_timeline', {
+        document: documentName,
+        timeline: 0,
+        ops: sequence.frames.slice(1).map((_, index) => ({ op: 'insertKeyframe', layer: sequence.layer, frame: index + 2 })),
+      });
+      await write('edit_elements', {
+        document: documentName,
+        timeline: 0,
+        ops: sequence.frames.slice(1).map((spec, index) => ({
+          layer: sequence.layer,
+          frame: index + 2,
+          element: 0,
+          set: { swapSymbol: spec.symbolName },
+        })),
+      });
+    }
+
+    for (const actor of actors) {
+      await write('edit_elements', {
+        document: documentName,
+        timeline: 0,
+        ops: [{ op: 'add', item: actor.item, layer: actor.layer, frame: 1, x: actor.addX ?? actor.keyframes[0].x, y: actor.addY ?? actor.keyframes[0].y }],
       });
       await write('convert_to_symbol', {
         document: documentName,
         timeline: 0,
         frame: 1,
-        elements: [{ layer: hero.layer, element: 0 }],
-        name: hero.symbolName,
+        elements: [{ layer: actor.layer, element: 0 }],
+        name: actor.symbolName,
         type: 'movie clip',
         registrationPoint: 'center',
       });
-      const first = hero.keyframes[0];
+      const first = actor.keyframes[0];
+      const initialSet = { name: actor.instanceName, x: first.x, y: first.y };
+      for (const key of ACTOR_TRANSFORM_KEYS) if (first[key] !== undefined) initialSet[key] = first[key];
       await write('edit_elements', {
         document: documentName,
         timeline: 0,
-        ops: [{ layer: hero.layer, frame: 1, element: 0, set: { name: hero.instanceName, x: first.x, y: first.y } }],
+        ops: [{ layer: actor.layer, frame: 1, element: 0, set: initialSet }],
       });
     }
 
@@ -309,52 +424,82 @@ async function run(planPath, options) {
       });
     }
 
-    await write('edit_timeline', {
-      document: documentName,
-      timeline: 0,
-      ops: plan.layers.map((layer) => ({ op: 'setSpanLength', layer, frame: 1, length: plan.frameCount })),
-    });
+    const spanOps = plan.layers
+      .filter((layer) => !sequence || layer !== sequence.layer)
+      .map((layer) => ({ op: 'setSpanLength', layer, frame: 1, length: plan.frameCount }));
+    if (spanOps.length > 0) {
+      await write('edit_timeline', { document: documentName, timeline: 0, ops: spanOps });
+    }
 
-    if (plan.hero) {
-      const hero = plan.hero;
+    for (const actor of actors) {
       await write('edit_tween', {
         document: documentName,
         timeline: 0,
         ops: [{
           op: 'createTween',
-          layer: hero.layer,
-          instance: hero.instanceName,
-          kind: hero.kind ?? 'motion',
-          keyframes: hero.keyframes,
+          layer: actor.layer,
+          instance: actor.instanceName,
+          kind: actor.kind ?? 'motion',
+          keyframes: actor.keyframes,
         }],
       });
-      if (Array.isArray(hero.eases) && hero.eases.length > 0) {
+      if (Array.isArray(actor.eases) && actor.eases.length > 0) {
         await write('edit_tween', {
           document: documentName,
           timeline: 0,
-          ops: hero.eases.map((item) => ({ op: 'setEase', layer: hero.layer, frame: item.frame, ease: item.ease })),
+          ops: actor.eases.map((item) => ({ op: 'setEase', layer: actor.layer, frame: item.frame, ease: item.ease })),
         });
       }
     }
 
     // Verify interpolation endpoints from Animate's own read-back, not from assumptions.
-    if (plan.hero) {
-      const hero = plan.hero;
+    if (actors.length > 0) {
       const reads = [];
-      for (const keyframe of hero.keyframes) {
+      for (const actor of actors) {
+        for (const keyframe of actor.keyframes) {
+          const view = await read('inspect_timeline', {
+            document: documentName,
+            timeline: 0,
+            frame: keyframe.frame,
+            layers: [actor.layer],
+            geometry: true,
+          });
+          const element = view.layers?.[0]?.elements?.[0];
+          const motion = view.layers?.[0]?.motionKeyframes?.find((item) => item.frame === keyframe.frame)?.values ?? null;
+          reads.push({ actor: actor.layer, frame: keyframe.frame, element: element ?? null, motionKeyframes: motion });
+          const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
+          addCheck(`${actor.layer} keyframe ${keyframe.frame} position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
+          for (const key of ACTOR_TWEEN_KEYS) {
+            if (keyframe[key] === undefined) continue;
+            const expected = key === 'scaleX' || key === 'scaleY' ? keyframe[key] * 100 : keyframe[key];
+            const motionKey = MOTION_VALUE_BY_TWEEN_KEY[key];
+            const actual = Number(motion?.[motionKey]);
+            const propertyOk = Number.isFinite(actual) && Math.abs(actual - expected) <= 1.1;
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} ${key}`, propertyOk, `motion ${motionKey}=${motion?.[motionKey] ?? 'missing'}, expected ${expected}`);
+          }
+        }
+      }
+      result.keyframeReadback = reads;
+    }
+
+    if (sequence) {
+      const sequenceReadback = [];
+      for (const [index, spec] of sequence.frames.entries()) {
+        const frame = index + 1;
         const view = await read('inspect_timeline', {
           document: documentName,
           timeline: 0,
-          frame: keyframe.frame,
-          layers: [hero.layer],
+          frame,
+          layers: [sequence.layer],
           geometry: true,
         });
-        const element = view.layers?.[0]?.elements?.[0];
-        reads.push({ frame: keyframe.frame, element: element ?? null });
-        const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
-        addCheck(`keyframe ${keyframe.frame} position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'hero element missing');
+        const layer = view.layers?.[0];
+        const elements = layer?.elements ?? [];
+        const actual = elements[0]?.libraryItem ?? null;
+        sequenceReadback.push({ frame, libraryItem: actual, elementCount: elements.length });
+        addCheck(`sequence frame ${frame} symbol`, elements.length === 1 && actual === spec.symbolName, `elements=${elements.length}, libraryItem=${actual ?? 'missing'}, expected=${spec.symbolName}`);
       }
-      result.keyframeReadback = reads;
+      result.sequenceReadback = sequenceReadback;
     }
 
     const finalView = await read('inspect_timeline', { document: documentName, timeline: 0, frame: 1, geometry: true });
@@ -362,7 +507,7 @@ async function run(planPath, options) {
     result.finalLayerOrder = layerNames;
     addCheck('layer order', JSON.stringify(layerNames) === JSON.stringify([...plan.layers].reverse()), `top-to-bottom=${JSON.stringify(layerNames)}`);
     for (const layer of finalView.layers ?? []) {
-      const maxEnd = Math.max(0, ...(layer.spans ?? []).map((span) => span.end ?? 0));
+      const maxEnd = Math.max(layer.frameCount ?? 0, ...(layer.spans ?? []).map((span) => span.end ?? 0));
       addCheck(`layer ${layer.name} spans to final frame`, maxEnd === plan.frameCount, `maxEnd=${maxEnd}, expected=${plan.frameCount}`);
     }
     if (plan.background) {
@@ -375,10 +520,10 @@ async function run(planPath, options) {
       const titleLayer = finalView.layers?.find((layer) => layer.name === plan.title.layer);
       addCheck('title text present', titleLayer?.elements?.[0]?.text === plan.title.text, titleLayer?.elements?.[0]?.text ?? 'missing');
     }
-    if (plan.hero) {
-      const heroLayer = finalView.layers?.find((layer) => layer.name === plan.hero.layer);
-      addCheck('hero tween type', heroLayer?.spans?.some((span) => span.tweenType === 'motion'), JSON.stringify(heroLayer?.spans ?? []));
-      addCheck('hero symbol instance', heroLayer?.elements?.[0]?.type === 'movie clip' && heroLayer.elements[0].name === plan.hero.instanceName, JSON.stringify({ type: heroLayer?.elements?.[0]?.type, name: heroLayer?.elements?.[0]?.name }));
+    for (const actor of actors) {
+      const actorLayer = finalView.layers?.find((layer) => layer.name === actor.layer);
+      addCheck(`${actor.layer} tween type`, actorLayer?.spans?.some((span) => span.tweenType === 'motion'), JSON.stringify(actorLayer?.spans ?? []));
+      addCheck(`${actor.layer} symbol instance`, actorLayer?.elements?.[0]?.type === 'movie clip' && actorLayer.elements[0].name === actor.instanceName, JSON.stringify({ type: actorLayer?.elements?.[0]?.type, name: actorLayer?.elements?.[0]?.name }));
     }
 
     const saved = await write('save_document', {

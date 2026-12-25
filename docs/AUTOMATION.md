@@ -102,8 +102,31 @@ runner 做的固定步骤：新建 timeline → 设宽高/fps/背景 → 导入�
 
 **失败与修复**：本轮第一次 shot-01 在 `inspect_timeline` 的读取上收到 EBUSY，runner 把它当空值，随后报 `Cannot read properties of undefined (reading 'layers')`；该失败现场保留在 `animate-automation-batch10/shots/shot-01-attempt1-read-ebusy/`。给只读操作加最多 3 次 EBUSY 重试后重跑 shot-01 通过，其余 9 个镜头一次通过。因此**严格首次无错是 9/10；修好 runner 后是 10/10**。按原先“至少 9/10、无手工时间轴编辑”的最低口径，本模板的 smoke batch 达标；但仍是同一个模板、同一套结构的有限证据，不把它当作对任意动画的 90% 承诺。
 
-### 下一轮优先项
+### v0.6 之后的计划（部分已在 v0.7 完成）
 
 1. 把更多结构（多符号、逐层补间、逐帧）先做小规模真实试点，保留失败记录再决定是否进 runner。
 2. 做第二个真正不同的模板（例如双角色/分段节奏/嘴型），另算通过率，不把它和 batch-10 的总分混在一起。
 3. 继续压低 EBUSY 观察噪声：写入仍以回读为唯一判据，只读现在会重试；不要用“都完成了”遮盖首次失败。
+
+## v0.7：多角色、属性动画与逐帧序列
+
+runner 保留原 `hero` 单角色 plan 兼容，并增加两种结构：
+
+- **多角色**：`actors: [{ layer, item, symbolName, instanceName, keyframes, eases }, ...]`。每个 actor 有自己的补间；图层顺序仍由 `layers`（从底到顶）决定。
+- **属性动画**：motion keyframe 除了 `x/y` 还可用 `scaleX/scaleY`（**倍数**，1 = 100%）、`rotation`（度）和 `alpha`（0–100）。`edit_elements.set` 不接受 `alpha`，由 tween 首帧的颜色效果接管。`inspect_timeline` 的普通 element 字段不保证反映补间后的 rotation/alpha，验证必须看该帧的 `motionKeyframes[].values`：`Rotation_Z`、`Alpha_Amount`、`Scale_X/Y`。
+- **逐帧序列**：`sequence: { layer, x, y, instanceName, frames: [{item, symbolName}, ...] }`。每张 PNG 先放进临时层并 `convert_to_symbol`，删临时层；正式层放第一帧 symbol，**先把 span 延到总帧数**（`insertKeyframe` 要求目标帧已在 span 内），再插 2..N 关键帧，逐帧 `edit_elements set.swapSymbol`。每帧只有一个元素，没有 tween。
+
+### DUO 双角色 + 属性动画：第二个模板
+
+同一固定尺寸 630×350、24 fps、双层猫脸、3 个背景、每镜 2 个独立 actor；每镜 5 个关键帧，使用挤压/拉伸 scale、±8–10° 旋转、淡入 alpha 和多组 ease（sine/quad/cubic/quart/quint/expo）。10 份 plan 各自有单独的 workDir/FLA/抽帧/预览：
+
+- 最终 **10/10 镜头通过、740/740 自动检查通过、300 帧、合计 421.8 秒**；没有手工时间轴编辑。
+- 每个镜头 74 项检查：两个 actor 的每个关键帧位置 + scaleX/scaleY/rotation/alpha 的 motionKeyframes 读数、图层顺序、回读 span、符号实例、capture 帧数/尺寸/非冻结帧、contact sheet、ffmpeg/ffprobe 预览帧数等。
+- 总览：[v07-duo-overview.png](v07-duo-overview.png)；机器可读明细：[v07-summary.json](v07-summary.json) 的 `duoBatch`。总览已看图：双角色位置/配色、压缩伸展、旋转和 alpha 淡入与 plan 一致。
+- 本轮中 10 个 duo 并非一路无错：首次批量 5 成功、4 失败（两张 bg-mint 缺素材拷贝；duo-06 两个 actor 共用同一文件导致 import_assets 报重复；duo-10 一次只读超时）。修 assets、import 路径去重、只读超时重试后 4 个都重跑成功。此前 duo-01 也因 EBUSY 丢结果重跑，最后改成从 `.animate-mcp/runs` 的 `.result.json` 恢复只读结果。
+
+### SPARK 逐帧序列：第三类结构
+
+`spark-01`：8 个独立 PNG（五角/十角星形爆开再收缩，每帧一个固定 symbol），24 fps，0.333 秒。全部 8 帧的 `inspect_timeline` 回读均为**一个元素、libraryItem 等于对应 `FX_Frame_0N`**；没有 tween。检查 27/27 通过，8 张真实抽帧，MP4 8 帧。总览：[v07-spark-01-contact-sheet.png](v07-spark-01-contact-sheet.png)。
+
+这里只跑了 1 个逐帧镜头（结构验证，不是 10 镜批量）；它证明序列路径和逐帧回读能工作，不代表任意逐帧手绘/任意帧数都已验证。v0.7 的通过率只能说 DUO 模板 10/10，不能把旧 batch-10 或 SPARK 混进同一个 90% 统计。

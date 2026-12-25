@@ -1,0 +1,248 @@
+﻿{
+    "kind":  "animate-v07-validation",
+    "date":  "2026-12-26",
+    "runner":  "scripts/shot-runner.mjs",
+    "duoBatch":  {
+                     "template":  "two actors + scale / rotation / alpha motion tween",
+                     "shots":  [
+                                   {
+                                       "id":  "duo-01",
+                                       "shot":  "duo-01",
+                                       "frames":  30,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  41011,
+                                       "ebusyWarnings":  9,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.250000",
+                                                       "nb_frames":  "30"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-02",
+                                       "shot":  "duo-02",
+                                       "frames":  24,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  39620,
+                                       "ebusyWarnings":  11,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.000000",
+                                                       "nb_frames":  "24"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-03",
+                                       "shot":  "duo-03",
+                                       "frames":  36,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  43345,
+                                       "ebusyWarnings":  11,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.500000",
+                                                       "nb_frames":  "36"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-04",
+                                       "shot":  "duo-04",
+                                       "frames":  24,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  38232,
+                                       "ebusyWarnings":  11,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.000000",
+                                                       "nb_frames":  "24"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-05",
+                                       "shot":  "duo-05",
+                                       "frames":  30,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  42246,
+                                       "ebusyWarnings":  10,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.250000",
+                                                       "nb_frames":  "30"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-06",
+                                       "shot":  "duo-06",
+                                       "frames":  30,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  43229,
+                                       "ebusyWarnings":  9,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.250000",
+                                                       "nb_frames":  "30"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-07",
+                                       "shot":  "duo-07",
+                                       "frames":  24,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  39280,
+                                       "ebusyWarnings":  10,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.000000",
+                                                       "nb_frames":  "24"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-08",
+                                       "shot":  "duo-08",
+                                       "frames":  36,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  44294,
+                                       "ebusyWarnings":  10,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.500000",
+                                                       "nb_frames":  "36"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-09",
+                                       "shot":  "duo-09",
+                                       "frames":  30,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  43649,
+                                       "ebusyWarnings":  12,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.250000",
+                                                       "nb_frames":  "30"
+                                                   }
+                                   },
+                                   {
+                                       "id":  "duo-10",
+                                       "shot":  "duo-10",
+                                       "frames":  36,
+                                       "checksPassed":  74,
+                                       "checksFailed":  0,
+                                       "elapsedMs":  46908,
+                                       "ebusyWarnings":  10,
+                                       "preview":  {
+                                                       "codec_name":  "h264",
+                                                       "width":  630,
+                                                       "height":  350,
+                                                       "r_frame_rate":  "24/1",
+                                                       "duration":  "1.500000",
+                                                       "nb_frames":  "36"
+                                                   }
+                                   }
+                               ],
+                     "totals":  {
+                                    "shots":  10,
+                                    "passed":  10,
+                                    "checksPassed":  740,
+                                    "checksFailed":  0,
+                                    "totalFrames":  300,
+                                    "elapsedMs":  421814,
+                                    "manualTimelineEdits":  0
+                                }
+                 },
+    "sparkSequence":  {
+                          "template":  "8 frame-by-frame symbols on one layer (no tween)",
+                          "shot":  "spark-01",
+                          "frames":  8,
+                          "checksPassed":  27,
+                          "checksFailed":  0,
+                          "elapsedMs":  49564,
+                          "preview":  {
+                                          "codec_name":  "h264",
+                                          "width":  630,
+                                          "height":  350,
+                                          "r_frame_rate":  "24/1",
+                                          "duration":  "0.333333",
+                                          "nb_frames":  "8"
+                                      },
+                          "sequenceReadback":  [
+                                                   {
+                                                       "frame":  1,
+                                                       "libraryItem":  "FX_Frame_01",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  2,
+                                                       "libraryItem":  "FX_Frame_02",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  3,
+                                                       "libraryItem":  "FX_Frame_03",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  4,
+                                                       "libraryItem":  "FX_Frame_04",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  5,
+                                                       "libraryItem":  "FX_Frame_05",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  6,
+                                                       "libraryItem":  "FX_Frame_06",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  7,
+                                                       "libraryItem":  "FX_Frame_07",
+                                                       "elementCount":  1
+                                                   },
+                                                   {
+                                                       "frame":  8,
+                                                       "libraryItem":  "FX_Frame_08",
+                                                       "elementCount":  1
+                                                   }
+                                               ]
+                      },
+    "note":  "v0.7 limited-template evidence only; not general arbitrary animation automation."
+}

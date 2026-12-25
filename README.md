@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.6.0 提供四个面向模型的工具、两个内置技能和一个固定模板的自动镜头 runner：
+v0.7.0 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间与逐帧序列的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -29,7 +29,7 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 
 第二个随包技能（`skills/animate-shot-builder/SKILL.md`）记录已经真实跑通的 Animate authoring 顺序：用 animate-mcp 新建 timeline、导入素材、建图层/符号、加补间、保存与发布、抽帧、视觉 QA 和修订。它来自一个 630×350、24 fps、24 帧的弹跳镜头 —— 全部文档编辑通过工具完成，contact sheet 发现背景位置错误后修正并重新抽帧验证。
 
-自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01 加 3 镜头 batch-02、10 镜头 batch-10 的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
+自动化目标和 90% 验收口径见 [docs/AUTOMATION.md](docs/AUTOMATION.md)。目前是 pilot-01、batch-02、batch-10 加 v0.7 双角色/逐帧试点的有限合成镜头路线证明，**不等于**通用动画已经达到 90% 自动化。
 
 ### 自动镜头 runner（实验）
 
@@ -39,7 +39,13 @@ skill 是模型按需加载的说明，不是执行器——真正的操作仍�
 node scripts/shot-runner.mjs <plan.json> --server <animate-mcp>/server/dist/index.js
 ```
 
-已在同模板的 10 个不同镜头（12–36 帧，颜色/方向/顶点/缓动不同）上跑通：最终 10/10 通过、240/240 自动回读检查、252 帧、全程无手工时间轴编辑；首次无错 9/10，补上只读 EBUSY 重试后为 10/10。见 [docs/AUTOMATION.md](docs/AUTOMATION.md) 的 Batch-10 与 [总览](docs/batch-10-overview.png)。它仍只支持单背景 + 单符号 motion tween 的固定模板，不是任意动画生成器。
+v0.6 在单符号模板上跑过 10 镜（240/240 检查、252 帧；首次无错 9/10，补上只读 EBUSY 重试后 10/10）。v0.7 增加：
+
+- `actors[]`：多个独立角色层，各自运动补间，按 `layers` 排 z 序
+- 属性补间：`scaleX/scaleY`（倍数）、`rotation`（度）、`alpha`（0–100）
+- `sequence`：同一层逐帧换 symbol 的逐帧序列路径（每帧一个元素、无 tween）
+
+新结构已真实跑过：DUO 双角色模板 10/10 镜头、740/740 检查、300 帧；SPARK 8 帧逐帧序列 27/27 检查。证据见 [v07 总览](docs/v07-duo-overview.png)、[逐帧抽帧](docs/v07-spark-01-contact-sheet.png) 和 [v07-summary.json](docs/v07-summary.json)。它仍是限定素材模板（背景、平面 PNG、可用的 motion tween/逐帧 symbol），不是任意动画生成器。
 
 ## 环境要求
 
@@ -134,12 +140,13 @@ an_compare_frames({
 
 样例 FLA、抽帧和实验记录**没有**放在本仓库中，因为其再分发权利尚未确认。测试套件使用合成 XFL 与 PNG 夹具。
 
-## 限制（v0.6）
+## 限制（v0.7）
 
 - XFL 工具要求未压缩 XFL；不能直接读取 `.fla`。只处理 `animationType="IK pose"` 的骨架，指定的层中必须恰好有一个 `IKTree`。端到端测试只覆盖一个符号骨骼样例；其他绑定请先检查。
 - XFL 编辑直接修改正向角度/位置缓存。它不是公开的 JSFL 骨骼 API，也不解算 IK 目标。旋转约束越界只会产生 `warnings`；越界后的 Animate 行为尚未验证。
 - 质检工具不控制 Animate，只读取 PNG 文件。它们是像素指标和并排对比，不代表语义或艺术验收。
 - 不会自动开关或保存 Animate；没有 UI 面板、Agent preset、角色设计或平涂工作流。
+- runner 仍只覆盖固定 630×350 / 背景 + PNG 角色模板：没有遮罩、shape tween、摄影机、嵌套符号内部动画、音频/口型；`sequence` 目前只验证了 8 帧、每帧一个独立 symbol 的路径。
 - 未验证：反向 IK、弹簧、形状骨架（`ik container`）、更多绑定形态、复杂时序、反复打开/保存的稳定性。
 
 ## 测试

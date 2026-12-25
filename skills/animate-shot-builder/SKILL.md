@@ -4,7 +4,7 @@ description: "在 Animate 2020 中用 animate-mcp 把分镜和已有素材搭成
 whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分镜/素材变成动画、批量生成同模板镜头，或需要已验证的 Animate authoring 操作顺序时加载。"
 ---
 
-# Animate 2020 自动搭镜头（pilot 版）
+# Animate 2020 自动搭镜头（v0.7）
 
 这份技能来自一次真实的 24 帧测试：630×350、24 fps、平面图形角色从画面左侧弹到右侧，含 3 个图层、1 个影片剪辑和 1 段运动补间。操作全部通过 animate-mcp 的工具调用完成，没有手工拖 Animate 界面。它是已经验证的一条路，不是任意动画的万能生成器。
 
@@ -52,15 +52,24 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 
 ## 已踩过的坑
 
-- **EBUSY 不一定是失败**：`edit_timeline`、`edit_tween`、`edit_elements` 有时在动作已经生效后返回 `EBUSY: resource busy or locked, unlink ...jsfl`。先用 `inspect_timeline` 查文档状态，确认没生效再重试；不要盲目重复可能改两次的操作。
+- **EBUSY 不一定是失败**：`edit_timeline`、`edit_tween`、`edit_elements` 有时在动作已经生效后返回 `EBUSY: resource busy or locked, unlink ...jsfl`。先用 `inspect_timeline` 查文档状态，确认没生效再重试；不要盲目重复可能改两次的操作。报错里的 `.jsfl` 路径同目录下的 `.result.json` 可能已经写好，只读结果可以从那里恢复；写操作仍要用回读验证。
 - `edit_tween createTween` 报 `Frame beyond timeline length`：先用 `setSpanLength` 把层延长到终点帧。
 - `edit_tween createTween` 报缺 `instance`：先给影片剪辑实例设唯一名称。
 - `setEase` 的 name 不接受空格；用 `sineOut` / `sineIn` 这类 camelCase 预设。
 - 位图（`edit_elements add`）的 x/y 是左上角；换成 center 注册点的符号后是中心。混着用会把背景放在半画面外。
 - `edit_timeline` 的回报有时带“Export again before apply_scripts”提醒——那是编辑前提，不代表失败；以实际 `applied` / inspect 结果为准。
 
+## v0.7 扩展：多角色、属性补间、逐帧序列
+
+- **多角色**：plan 的 `actors: [...]` 每个元素有自己的 `layer` / `symbolName` / `instanceName` / `keyframes` / `eases`。`layers` 仍按从底到顶排列；每个 actor 单独 `edit_elements add` → `convert_to_symbol`（center 注册）→ `edit_elements set.name` → `createTween`。顶层 `hero` 旧写法仍兼容。
+- **属性补间**：keyframe 可带 `scaleX` / `scaleY`（**倍率**，1 = 100%，不是 100）、`rotation`（度）、`alpha`（0–100）。`edit_elements.set` 的 schema 没有 `alpha`，首帧的 `alpha` 交给 createTween 的第一个 keyframe；在 `set` 里传 `alpha` 会报 `unrecognized_keys`。
+- **属性回读**：`inspect_timeline` 的 element.rotation/colorEffect 对补间后的帧可能仍是静态值（例：补间读成 rotation=0、alphaPercent=100，但抽帧实际已旋转/变透明）；不要据此判断属性没生效。看该帧 `motionKeyframes[].values`：`Rotation_Z`、`Alpha_Amount`、`Scale_X`、`Scale_Y`（scale 是 100 倍数值，例如 1.2 ↔ `"120"`）。
+- **逐帧序列**：同一图层每帧只有一个元素、不建 tween。最稳的做法：每张帧图先加到临时层 → `convert_to_symbol` 成独立 symbol → 删临时层；正式层放第一帧 symbol，**先 `setSpanLength` 到总帧数**（`insertKeyframe` 只能对现有 span 内的帧调用，span 只有 1 帧时 frame 2 会报 `Frame not found`），再批量 `insertKeyframe` 2..N，再逐帧 `edit_elements set.swapSymbol` 到该帧的 symbol。逐帧回读：每一帧元素数=1 且 libraryItem 等于预期 symbol。
+- `import_assets` 的 paths 先去重：两个 actor 若同用同一张图，重复传入同路径会报 `Duplicate Library item name`；但 library 里只需要一个 item。
+- 一个 actor set `alpha=0` / 旋转等不一定在首个 element readback 中反映；以 motionKeyframes 与真实抽帧截图交叉验证。
+
 ## 不要在此版本假设
 
 - 还不能把任意文字分镜自动变成美术设计；需要设计阶段提供角色/背景 PNG 或已有素材。
-- 未验证：任意形状绘制、遮罩、shape tween、嵌套符号内部动画、逐帧手绘、摄影机、音频/口型、复杂骨骼角色在本流程里的自动生成。
+- 未验证：任意形状绘制、遮罩、shape tween、嵌套符号内部动画、逐帧手绘（只有“每帧换一张 symbol”的序列路径）、摄影机、音频/口型、复杂骨骼角色在本流程里的自动生成。
 - 当前 pilot 的零手工操作是在严格限定的 1 秒测试镜头上取得的，**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。
