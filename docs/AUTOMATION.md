@@ -151,3 +151,23 @@ runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆
 结果：**263/263 自动检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。自动检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、位置/rest 回读、layer order、capture/contact/preview 等。没有手工时间轴编辑；一次 runner 调用（含大量 EBUSY 只读恢复）约 142 秒。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
 
 证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。
+
+## v0.9：partGroups 真嵌套符号 + watchmaker-look-01
+
+`partGroups: [{ name, instanceName, layers, pivot, keyframes, eases }]`：把一个 `partGroup` 里各层的顶层元素用 JSFL 全部选中，`document.convertToSymbol("movie clip", name, "center")`。真实 Animate 2020 的行为：
+
+- 新父 movie clip 落在被选层里**最上面**那层（本轮 11 个头部层 P13–P23 → `P23_sideburns` 是 host）；其余 10 个原层变空但层位保留，总层数仍是 29，顺序不变。
+- 父 symbol `Head_Look_Rig` 已打开回读：type=movie clip、内部 1 层、1 帧、**11 个 child instance**。这不再是 v0.8 的“12 个顶层部件同枢轴同步”，而是真正的 Symbol 嵌套：父 symbol 一个 instance 就带着 11 个子件走。
+- 随后对 host 的 single element `setTransformationPoint(450,480)` 并建单一 motion tween。`partActors` 仍可独立控制其他顶层部件（本轮 `P24_cap` 继续为独立 actor，给帽额外多 1.1° 的跟随）。
+- `run_jsfl` 也可能在找临时 `.jsfl` 卸载时抛 EBUSY；runner 现在按错误里的路径去读同 stem 的 `.result.json`（本轮真实恢复过 `groups=1; missing=`）而不是重跑整个 convertToSymbol（重跑会再造 symbol）。
+
+### watchmaker-look-01：第二段 36 帧微表演
+
+900×1200 @24fps，36 帧 / 1.5 秒，36 张抽帧；**103/103 自动检查通过**，约 77.4 秒。`partGroups[0]=Head_Look_Rig`（11 层、颈枢轴 450,480）；`partActors=[P24_cap → look_cap_mc]`（同枢轴）：
+
+- 头组 rotation @ frame 1/9/18/27/36：`0 → -3.4° → +3.0° → -1.2° → 0`，sineInOut ×3 + 尾 linear
+- 帽子 rotation：`0 → -4.5° → +4.0° → -1.7° → 0`
+
+QA：F1 对原始拆件合成图 MAE=2.109 / changed=3.91%（同 v0.8 baseline）；F9 changed=7.31%，F18=7.13%，F27=4.69%，diff bbox 仅头部；F36 对 F1 为 **0 像素差**（回到静帧）。预览 900×1200 H.264 24fps 36 帧 1.500 秒。证据：[v09-watchmaker-look-contact-sheet.png](v09-watchmaker-look-contact-sheet.png)、[v09-watchmaker-look-compare.png](v09-watchmaker-look-compare.png)、[v09-watchmaker-look-preview.mp4](v09-watchmaker-look-preview.mp4)、[v09-summary.json](v09-summary.json)。
+
+第一次运行在 `partGroups` 的 `run_jsfl` 被 EBUSY 中断（结果文件里 `groups=1; missing=` 已写好）；补上 result-file 恢复后重跑全部通过。边界：仅 1 个 parent group + 1 个独立 cap actor；不是递归多级层级、不是任意 90% 自动化；空掉的 10 个层位仍保留为占位。

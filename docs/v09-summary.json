@@ -1,0 +1,104 @@
+﻿{
+    "kind":  "animate-v09-validation",
+    "date":  "2026-12-26",
+    "plan":  "watchmaker-look-01",
+    "stage":  "900x1200 @24fps",
+    "frameCount":  36,
+    "elapsedMs":  77358,
+    "svgParts":  29,
+    "partGroups":  [
+                       {
+                           "name":  "Head_Look_Rig",
+                           "layers":  11,
+                           "childInstances":  11,
+                           "hostLayer":  "P23_sideburns",
+                           "pivot":  {
+                                         "x":  450,
+                                         "y":  480
+                                     },
+                           "rotationKeyframes":  {
+                                                     "frames":  "1,9,18,27,36",
+                                                     "angles":  "0,-3.4,3.0,-1.2,0"
+                                                 }
+                       }
+                   ],
+    "partActors":  [
+                       {
+                           "layer":  "P24_cap",
+                           "symbol":  "Look_Cap",
+                           "instance":  "look_cap_mc",
+                           "pivot":  {
+                                         "x":  450,
+                                         "y":  480
+                                     },
+                           "rotationKeyframes":  {
+                                                     "frames":  "1,9,18,27,36",
+                                                     "angles":  "0,-4.5,4.0,-1.7,0"
+                                                 }
+                       }
+                   ],
+    "checksPassed":  103,
+    "checksFailed":  0,
+    "captures":  36,
+    "preview":  {
+                    "codec_name":  "h264",
+                    "width":  900,
+                    "height":  1200,
+                    "r_frame_rate":  "24/1",
+                    "duration":  "1.500000",
+                    "nb_frames":  "36"
+                },
+    "qa":  [
+               {
+                   "label":  "original vs look F1 rest",
+                   "mae":  2.108695679012346,
+                   "changedPercent":  3.9051851851851853,
+                   "changedBoundingBox":  {
+                                              "left":  259,
+                                              "top":  71,
+                                              "right":  640,
+                                              "bottom":  1141
+                                          }
+               },
+               {
+                   "label":  "F1 vs look F9 -3.4deg",
+                   "mae":  6.280090740740741,
+                   "changedPercent":  7.30611111111111,
+                   "changedBoundingBox":  {
+                                              "left":  265,
+                                              "top":  71,
+                                              "right":  606,
+                                              "bottom":  523
+                                          }
+               },
+               {
+                   "label":  "F1 vs look F18 +3.0deg",
+                   "mae":  5.9301256172839505,
+                   "changedPercent":  7.13074074074074,
+                   "changedBoundingBox":  {
+                                              "left":  293,
+                                              "top":  41,
+                                              "right":  632,
+                                              "bottom":  496
+                                          }
+               },
+               {
+                   "label":  "F1 vs look F27 -1.2deg",
+                   "mae":  3.2336287037037037,
+                   "changedPercent":  4.692592592592593,
+                   "changedBoundingBox":  {
+                                              "left":  283,
+                                              "top":  71,
+                                              "right":  606,
+                                              "bottom":  506
+                                          }
+               },
+               {
+                   "label":  "F1 vs look F36 rest",
+                   "mae":  0,
+                   "changedPercent":  0,
+                   "changedBoundingBox":  null
+               }
+           ],
+    "note":  "Second 36-frame micro-performance with one true nested parent movie clip and one separately driven cap. Not a general 90% claim."
+}

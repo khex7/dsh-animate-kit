@@ -77,8 +77,16 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动（不要和静帧中心比较）；要验 `transformationPoint` 保持在设定值，以及 `motionKeyframes[].values.Rotation_Z` 等于预期。rotation=0 的帧 x/y 会回到原值。
 - 30 帧示例：整组 rotation 在 frame `1/7/13/20/30` 为 `0 → -3.2 → +1.6 → 0 → 0`，帽额外 `0 → -4.2 → +2.2 → 0 → 0`，用 sineInOut 缓动。终帧与静帧完全一致；运动 diff bbox 只在头部（y 71–522）。
 
+## v0.9 扩展：partGroups 嵌套符号群组
+
+- **真群组**：`partGroups: [{name, instanceName, layers, pivot, keyframes, eases}]`。runner 用 JSFL 把 group.layers 每层 frame1 的元素组成 selection，`document.convertToSymbol("movie clip", name, "center")`。实测 Animate 把新父 Movie Clip 放在这些被选层中**最上面**那层（可叫 host layer），其余原层变空但保留层位；总层数和顺序不变。随后对 host 的单个 symbol `setTransformationPoint`，只用一个 actor 驱动整个 parent symbol。
+- **验证嵌套**：`convertToSymbol` 后，host 层的 libraryItem 应等于 group.name；其余层 elements=0；父 symbol 内部用 JSFL 查 `item.timeline.layers[0].frames[0].elements.length` 应是子件数（watchmaker `Head_Look_Rig`=11）。只看根层不够。
+- `run_jsfl` 也可能 EBUSY（本次在 `convertToSymbol` 群组调用）；报错里的 `.jsfl` 同 stem 的 `.result.json` 若已有值（如 `groups=1; missing=`）就从磁盘恢复结果；**不要重跑 convertToSymbol**，否则会再造 symbol。
+- 真 group 后统一旋转即可；若某个部件要额外次级运动，把它留在 group 外成为独立 partActor（本轮 `P24_cap` 留外，头组 11 件在 `Head_Look_Rig` 里）。
+- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；103/103 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。
+
 ## 不要在此版本假设
 
 - 还不能把任意文字分镜自动变成美术设计；需要设计阶段提供角色/背景 PNG 或已有素材。
 - 未验证：任意形状绘制、遮罩、shape tween、嵌套符号内部动画、逐帧手绘（只有“每帧换一张 symbol”的序列路径）、摄影机、音频/口型、复杂骨骼角色在本流程里的自动生成。
-- v0.8 只验证了 1 个角色 / 1 段 30 帧点头、12/29 个部件在移动，没有做嵌套父子绑定；**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。
+- v0.9 只验证了 1 个 11 子件 parent group + 1 个独立帽 actor 的 36 帧微表演，未做多层递归 rig；**不能据此宣称整体 90% 自动化**。推广前要按 `docs/AUTOMATION.md` 的验收基线批量复测。

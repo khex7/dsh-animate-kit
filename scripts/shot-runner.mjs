@@ -225,6 +225,23 @@ async function run(planPath, options) {
     if (!Array.isArray(actor.keyframes) || actor.keyframes.length < 2) fail(`partActor ${actor.layer} 至少需要 2 个 keyframes`);
     if (!actor.symbolName || !actor.instanceName) fail(`partActor ${actor.layer} 需要 symbolName / instanceName`);
   }
+  const partGroups = Array.isArray(plan.partGroups) ? plan.partGroups : [];
+  if (partGroups.length > 0 && !svgParts) fail('partGroups 需要配合 svgParts 使用');
+  if (new Set(partGroups.map((group) => group.name)).size !== partGroups.length) fail('partGroups.name 必须唯一');
+  const groupedLayers = new Set();
+  for (const group of partGroups) {
+    if (!group.name || !group.instanceName) fail('partGroup 需要 name / instanceName');
+    if (!Array.isArray(group.layers) || group.layers.length < 2) fail(`partGroup ${group.name} 至少需要 2 个 layers`);
+    if (new Set(group.layers).size !== group.layers.length) fail(`partGroup ${group.name} 的 layers 有重复`);
+    if (!Array.isArray(group.keyframes) || group.keyframes.length < 2) fail(`partGroup ${group.name} 至少需要 2 个 keyframes`);
+    for (const layer of group.layers) {
+      if (!svgParts?.parts.some((part) => part.layer === layer)) fail(`partGroup layer 不是 svgParts 部件：${layer}`);
+      if (groupedLayers.has(layer)) fail(`layer 出现在多个 partGroup：${layer}`);
+      groupedLayers.add(layer);
+      if (partActors.some((actor) => actor.layer === layer)) fail(`layer 同时出现在 partGroup 和 partActor：${layer}`);
+    }
+  }
+  const groupActors = [];
   if (!options.serverPath) fail('没有 animate-mcp server 路径：传 --server 或设置 ANIMATE_MCP_SERVER。');
   if (!fs.existsSync(options.serverPath)) fail(`找不到 animate-mcp server：${options.serverPath}`);
   if (fs.existsSync(plan.workDir) && fs.readdirSync(plan.workDir).length > 0) {
@@ -320,6 +337,24 @@ async function run(planPath, options) {
     const parsed = parseJsonTexts(response);
     if (response.isError) {
       const message = parsed.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(' ').slice(0, 1500);
+      if (message.includes('EBUSY')) {
+        const pathMatch = /unlink\s+['"]([^'"]+\.jsfl)['"]/i.exec(message);
+        if (pathMatch) {
+          try {
+            const record = JSON.parse(fs.readFileSync(pathMatch[1].replace(/\.jsfl$/i, '.result.json'), 'utf8'));
+            if (Object.prototype.hasOwnProperty.call(record, 'result')) {
+              let value = record.result;
+              if (typeof value === 'string') {
+                try { value = JSON.parse(value); } catch {}
+              }
+              ebusyWarnings.push('run_jsfl:result-recovered');
+              result.steps.push({ step: 'run_jsfl', ok: true, warning: 'EBUSY cleanup; recovered result from disk', recoveredFromDisk: true, at: new Date().toISOString() });
+              process.stdout.write('  warn run_jsfl: EBUSY cleanup, recovered result from disk\n');
+              return value;
+            }
+          } catch {}
+        }
+      }
       throw new Error(`run_jsfl failed: ${message}`);
     }
     pushStep('run_jsfl');
@@ -412,6 +447,44 @@ async function run(planPath, options) {
         const element = layer?.elements?.[0];
         result.svgPartsReadback.push({ layer: part.layer, libraryItem: element?.libraryItem ?? null, elementCount: layer?.elements?.length ?? 0 });
         addCheck(`svg part ${part.layer}`, layer?.elements?.length === 1 && element?.libraryItem === part.file, `elements=${layer?.elements?.length ?? 0}, libraryItem=${element?.libraryItem ?? 'missing'}, expected=${part.file}`);
+      }
+    }
+
+    if (partGroups.length > 0) {
+      // Selecting instances from several layers and convertToSymbol leaves the
+      // new parent movie clip on the topmost selected layer and empties the
+      // other source layers. It keeps 29 layer slots and gives a real nested
+      // symbol whose children can move as one parent.
+      const specs = partGroups.map((group) => ({ name: group.name, layers: group.layers }));
+      const code = `(function () { var d=fl.getDocumentDOM(); var tl=d.getTimeline(); var gs=${JSON.stringify(specs)}; var done=0; var missing=[]; for(var gi=0;gi<gs.length;gi++){ var g=gs[gi]; var sel=[]; for(var li=0;li<g.layers.length;li++){ var L=null; for(var k=0;k<tl.layers.length;k++) if(tl.layers[k].name===g.layers[li]) L=tl.layers[k]; if(!L || !L.frames[0] || !L.frames[0].elements || L.frames[0].elements.length!==1){ missing.push(g.layers[li]); continue; } sel.push(L.frames[0].elements[0]); } if(sel.length!==g.layers.length) continue; d.selectNone(); d.selection=sel; try { d.convertToSymbol("movie clip",g.name,"center"); done++; } catch(e) { missing.push(g.name+":"+String(e)); } } d.selectNone(); return "groups="+done+"; missing="+missing.join(","); })()`;
+      const outcome = await runJsfl(code);
+      result.partGroupsCreate = outcome;
+      if (typeof outcome !== 'string' || !outcome.endsWith('missing=')) fail(`partGroups conversion failed: ${outcome}`);
+      const groupLayerNames = [...new Set(partGroups.flatMap((group) => group.layers))];
+      const groupView = await read('inspect_timeline', {
+        document: documentName,
+        timeline: 0,
+        frame: 1,
+        layers: groupLayerNames,
+        geometry: true,
+      });
+      for (const group of partGroups) {
+        const candidates = group.layers.map((name) => groupView.layers?.find((layer) => layer.name === name)).filter(Boolean);
+        const host = candidates.find((layer) => layer.elements?.some((element) => element.libraryItem === group.name));
+        if (!host) fail(`partGroup ${group.name} 没有产生父 symbol element`);
+        const otherLayers = candidates.filter((layer) => layer.name !== host.name);
+        addCheck(`${group.name} parent symbol`, host.elements.length === 1 && host.elements[0].libraryItem === group.name, `elements=${host.elements.length}, libraryItem=${host.elements[0]?.libraryItem ?? 'unknown'}`);
+        addCheck(`${group.name} child layers consumed`, otherLayers.every((layer) => (layer.elements?.length ?? 0) === 0), otherLayers.map((layer) => `${layer.name}:${layer.elements?.length ?? 0}`).join(', '));
+        group.hostLayer = host.name;
+        result.partGroupHosts = [...(result.partGroupHosts ?? []), { name: group.name, hostLayer: host.name, layers: group.layers.length }];
+        groupActors.push({
+          layer: host.name,
+          symbolName: group.name,
+          instanceName: group.instanceName,
+          pivot: group.pivot,
+          keyframes: group.keyframes.map((keyframe) => ({ ...keyframe })),
+          eases: group.eases,
+        });
       }
     }
 
@@ -509,22 +582,23 @@ async function run(planPath, options) {
         registrationPoint: 'center',
       });
     }
-    if (partActors.some((actor) => actor.pivot)) {
-      const pivots = partActors.filter((actor) => actor.pivot).map((actor) => ({ layer: actor.layer, x: actor.pivot.x, y: actor.pivot.y }));
+    const rigActors = [...partActors, ...groupActors];
+    if (rigActors.some((actor) => actor.pivot)) {
+      const pivots = rigActors.filter((actor) => actor.pivot).map((actor) => ({ layer: actor.layer, x: actor.pivot.x, y: actor.pivot.y }));
       const code = `(function () { var d=fl.getDocumentDOM(); var tl=d.getTimeline(); var a=${JSON.stringify(pivots)}; var done=0; var missing=[]; for(var i=0;i<a.length;i++){ var layer=null; for(var j=0;j<tl.layers.length;j++) if(tl.layers[j].name===a[i].layer) layer=tl.layers[j]; if(!layer || !layer.frames[0] || !layer.frames[0].elements[0]){ missing.push(a[i].layer); continue; } var e=layer.frames[0].elements[0]; d.selectNone(); e.selected=true; d.setTransformationPoint({x:a[i].x,y:a[i].y}); d.selectNone(); done++; } return "pivots="+done+"; missing="+missing.join(","); })()`;
       const outcome = await runJsfl(code);
       result.pivots = outcome;
-      if (typeof outcome === 'string' && /missing=[^;]/.test(outcome) && !outcome.endsWith('missing=')) fail(`partActor pivot setup failed: ${outcome}`);
+      if (typeof outcome === 'string' && /missing=[^;]/.test(outcome) && !outcome.endsWith('missing=')) fail(`partActor/partGroup pivot setup failed: ${outcome}`);
     }
-    if (partActors.length > 0) {
+    if (rigActors.length > 0) {
       const partView = await read('inspect_timeline', {
         document: documentName,
         timeline: 0,
         frame: 1,
-        layers: partActors.map((actor) => actor.layer),
+        layers: rigActors.map((actor) => actor.layer),
         geometry: true,
       });
-      for (const partActor of partActors) {
+      for (const partActor of rigActors) {
         const layerView = partView.layers?.find((layer) => layer.name === partActor.layer);
         const element = layerView?.elements?.[0];
         if (!element) fail(`partActor conversion produced no element：${partActor.layer}`);
@@ -562,7 +636,7 @@ async function run(planPath, options) {
       await write('edit_timeline', { document: documentName, timeline: 0, ops: spanOps });
     }
 
-    const motionActors = [...actors, ...partActors];
+    const motionActors = [...actors, ...rigActors];
     for (const actor of motionActors) {
       await write('edit_tween', {
         document: documentName,
