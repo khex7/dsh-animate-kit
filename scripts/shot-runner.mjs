@@ -20,6 +20,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildContactSheet, flattenOnColor, readPng, writePng } from '../lib/raster.js';
+import {
+  localTransformationPoint,
+  predictedCenterAfterRotation,
+  impliedRotationPivot,
+  impliedStagePivot,
+  inversePivotTolerance,
+  pointDistance,
+} from '../lib/rig.js';
 
 const TOOL_TIMEOUT_MS = 120_000;
 const ACTOR_TRANSFORM_KEYS = ['scaleX', 'scaleY', 'rotation'];
@@ -669,8 +677,34 @@ async function run(planPath, options) {
       });
     }
     const rigActors = [...partActors, ...groupActors];
-    if (rigActors.some((actor) => actor.pivot)) {
-      const pivots = rigActors.filter((actor) => actor.pivot).map((actor) => ({ layer: actor.layer, x: actor.pivot.x, y: actor.pivot.y }));
+    const pivotActors = rigActors.filter((actor) => actor.pivot);
+    if (pivotActors.length > 0) {
+      // Animate 2020's document.setTransformationPoint expects the point in the
+      // symbol's local coordinates. Plans specify a desired joint in stage
+      // coordinates, so first read each symbol's rest center and convert:
+      // local = stagePivot - restCenter. Passing the stage pivot directly makes
+      // the effective pivot center + stagePivot (hundreds of pixels away).
+      const prePivotView = await read('inspect_timeline', {
+        document: documentName,
+        timeline: 0,
+        frame: 1,
+        layers: pivotActors.map((actor) => actor.layer),
+        geometry: true,
+      });
+      for (const actor of pivotActors) {
+        const layerView = prePivotView.layers?.find((layer) => layer.name === actor.layer);
+        const element = layerView?.elements?.[0];
+        if (!element) fail(`pivot rest center missing：${actor.layer}`);
+        actor.restCenter = { x: element.x, y: element.y };
+        actor.localPivot = localTransformationPoint(actor.pivot, actor.restCenter);
+      }
+      result.pivotMappings = pivotActors.map((actor) => ({
+        layer: actor.layer,
+        requestedStagePivot: actor.pivot,
+        restCenter: actor.restCenter,
+        localTransformationPoint: actor.localPivot,
+      }));
+      const pivots = pivotActors.map((actor) => ({ layer: actor.layer, x: actor.localPivot.x, y: actor.localPivot.y }));
       const code = `(function () { var d=fl.getDocumentDOM(); var tl=d.getTimeline(); var a=${JSON.stringify(pivots)}; var done=0; var missing=[]; for(var i=0;i<a.length;i++){ var layer=null; for(var j=0;j<tl.layers.length;j++) if(tl.layers[j].name===a[i].layer) layer=tl.layers[j]; if(!layer || !layer.frames[0] || !layer.frames[0].elements[0]){ missing.push(a[i].layer); continue; } var e=layer.frames[0].elements[0]; d.selectNone(); e.selected=true; d.setTransformationPoint({x:a[i].x,y:a[i].y}); d.selectNone(); done++; } return "pivots="+done+"; missing="+missing.join(","); })()`;
       const outcome = await runJsfl(code);
       result.pivots = outcome;
@@ -694,7 +728,11 @@ async function run(planPath, options) {
         }
         if (partActor.pivot) {
           const point = element.transformationPoint ?? {};
-          addCheck(`${partActor.layer} pivot`, Math.abs(point.x - partActor.pivot.x) <= 1.0 && Math.abs(point.y - partActor.pivot.y) <= 1.0, `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(partActor.pivot)}`);
+          const localOk = Math.abs(point.x - partActor.localPivot.x) <= 1.0 && Math.abs(point.y - partActor.localPivot.y) <= 1.0;
+          addCheck(`${partActor.layer} local pivot`, localOk, `transformationPoint=${JSON.stringify(point)}, expectedLocal=${JSON.stringify(partActor.localPivot)}`);
+          const impliedPivot = impliedStagePivot(partActor.restCenter, point);
+          const globalOk = pointDistance(impliedPivot, partActor.pivot) <= 1.0;
+          addCheck(`${partActor.layer} pivot resolves to stage target`, globalOk, `restCenter=${JSON.stringify(partActor.restCenter)}, local=${JSON.stringify(point)}, impliedStagePivot=${JSON.stringify(impliedPivot)}, expected=${JSON.stringify(partActor.pivot)}`);
         }
         const first = partActor.keyframes[0];
         const initialSet = { name: partActor.instanceName, x: first.x, y: first.y };
@@ -758,17 +796,39 @@ async function run(planPath, options) {
           });
           const element = view.layers?.[0]?.elements?.[0];
           const motion = view.layers?.[0]?.motionKeyframes?.find((item) => item.frame === keyframe.frame)?.values ?? null;
-          reads.push({ actor: actor.layer, frame: keyframe.frame, element: element ?? null, motionKeyframes: motion });
+          let poseReadback = null;
           if (actor.pivot) {
-            // A custom off-center pivot moves the reported x/y when rotation is
-            // non-zero (the pivot itself stays fixed). Validate that stable
-            // pivot and the motionKeyframes rotation instead of comparing x/y
-            // against the rest center.
+            const actualAngle = Number(motion?.Rotation_Z ?? keyframe.rotation ?? 0);
+            const actualCenter = element ? { x: element.x, y: element.y } : null;
+            const predictedCenter = predictedCenterAfterRotation(actor.restCenter, actor.pivot, actualAngle);
+            const impliedPivot = actualCenter ? impliedRotationPivot(actor.restCenter, actualCenter, actualAngle) : null;
+            poseReadback = {
+              actualAngle,
+              predictedCenter,
+              actualCenter,
+              centerErrorPx: actualCenter ? pointDistance(predictedCenter, actualCenter) : Number.POSITIVE_INFINITY,
+              impliedPivot,
+            };
+          }
+          reads.push({ actor: actor.layer, frame: keyframe.frame, element: element ?? null, motionKeyframes: motion, poseReadback });
+          if (actor.pivot) {
+            // The pivot readback is in symbol-local coordinates. Predict where
+            // the actual symbol center must land when rotated around the
+            // requested stage pivot and compare with Animate's readback, then
+            // invert the rotation to recover the effective pivot. This catches
+            // stage/local pivot confusion even though all motion properties
+            // (Motion_X/Y/Rotation_Z) look correct.
             const point = element?.transformationPoint ?? null;
-            addCheck(`${actor.layer} keyframe ${keyframe.frame} pivot`, point && Math.abs(point.x - actor.pivot.x) <= 1.0 && Math.abs(point.y - actor.pivot.y) <= 1.0, point ? `transformationPoint=${JSON.stringify(point)}, expected=${JSON.stringify(actor.pivot)}` : 'missing transformationPoint');
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} pivot`, point && Math.abs(point.x - actor.localPivot.x) <= 1.0 && Math.abs(point.y - actor.localPivot.y) <= 1.0, point ? `transformationPoint=${JSON.stringify(point)}, expectedLocal=${JSON.stringify(actor.localPivot)}` : 'missing transformationPoint');
+            const pose = poseReadback;
+            const inferredTolerance = inversePivotTolerance(pose.actualAngle, Math.max(0.06, pose.centerErrorPx));
+            const impliedOk = pose.impliedPivot
+              ? pointDistance(pose.impliedPivot, actor.pivot) <= inferredTolerance
+              : Math.abs(pose.actualAngle) <= 0.01;
+            addCheck(`${actor.layer} keyframe ${keyframe.frame} rotated center`, pose.centerErrorPx <= 1.0 && impliedOk, `center=${JSON.stringify(pose.actualCenter)}, predicted=${JSON.stringify(pose.predictedCenter)}, error=${pose.centerErrorPx.toFixed(3)}px, impliedPivot=${JSON.stringify(pose.impliedPivot)}, expectedPivot=${JSON.stringify(actor.pivot)}, inverseTolerance=${inferredTolerance == null ? 'n/a' : inferredTolerance.toFixed(2)}px`);
             if (!keyframe.rotation) {
-              const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;
-              addCheck(`${actor.layer} keyframe ${keyframe.frame} rest position`, ok, element ? `x=${element.x}, y=${element.y}, expected x=${keyframe.x}, y=${keyframe.y}` : 'actor element missing');
+              const ok = element && pointDistance(element, actor.restCenter) <= 1;
+              addCheck(`${actor.layer} keyframe ${keyframe.frame} rest position`, ok, element ? `x=${element.x}, y=${element.y}, expected restCenter=${JSON.stringify(actor.restCenter)}` : 'actor element missing');
             }
           } else {
             const ok = element && Math.abs(element.x - keyframe.x) <= 1 && Math.abs(element.y - keyframe.y) <= 1;

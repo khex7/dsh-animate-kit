@@ -74,8 +74,8 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **导入 SVG**：animate-mcp 的 `import_assets` 仍然拒绝 `.svg`。用 `run_jsfl` 里 `fl.getDocumentDOM().importFile(uri, true, false)` 逐个导入；每个 SVG 会成为 Library 中的一个 `graphic`（内部是矢量 shape，可能附带 `<Path>` 资源）。**Animate 会把 viewBox 裁到内容 bbox**，直接放 `x=0,y=0` 会把所有部件堆到左上。必须用原 viewBox 里测得的 bbox min `(x,y)` 作为 `edit_elements add` 的偏移。runner 的 `svgParts: {manifest,bboxes}` 做这件事；bbox 需要另外提供（本次用 Edge `getBBox()` 测）。
 - **图层**：manifest 的顺序是底→顶；层名用纯 ASCII 字母数字下划线（`addLayer` 会把 hyphen 等自动改成 `_`，而 `renameLayer` 的默认层不一样）。
 - **批量 add 的坑**：一次 `edit_elements` 传 29 个 add op，真实 Animate 只正确落了前 7 个，第 8 个还出现错件/位置错误；改为一层一个 op 后 29/29 正确。涉及多层的写操作务必逐层回读。
-- **部件动画**：`partActors: [{layer,symbolName,instanceName,pivot:{x,y},keyframes,eases}]`。先对部件 `convert_to_symbol`（movie clip, center），再选 element 用 JSFL `document.setTransformationPoint({x,y})` 设枢轴（`document.selectNone(); element.selected=true; document.setTransformationPoint(...); document.selectNone();`）。然后用 `edit_tween createTween`。本轮 12 个头部部件共用颈枢轴 `(450,480)`，转动时它们像一块纸片一样点头。
-- **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动（不要和静帧中心比较）；要验 `transformationPoint` 保持在设定值，以及 `motionKeyframes[].values.Rotation_Z` 等于预期。自定义 pivot 的每个 keyframe 都显式写 `rotation`，因为 createTween 会继承上一帧的角度，省略会让“是不是 rest 帧”的判断出错；当前 runner 还禁止 pivot+scale。
+- **部件动画**：`partActors: [{layer,symbolName,instanceName,pivot:{x,y},keyframes,eases}]`。先对部件 `convert_to_symbol`（movie clip, center），再选 element 用 JSFL `document.setTransformationPoint({x,y})` 设枢轴。**plan 的 pivot 是舞台坐标，而 2020 的 `setTransformationPoint` 读元件局部坐标**：v0.9.3 起 runner 读 restCenter 后传 `local = stagePivot - restCenter`；直接传舞台坐标会让实际旋转中心 = 中心 + 舞台坐标（v0.8–v0.9.2 的旧轨迹因此作废）。然后用 `edit_tween createTween`。
+- **非中心枢轴的验证**：旋转后 `inspect_timeline` 的 element.x/y 会随旋转移动，`transformationPoint` 回读是**局部值**，不能再拿它和 plan 的舞台 pivot 直接比。v0.9.3 的检查：`restCenter + localTransformationPoint ≈ stagePivot`，并用实际 `Rotation_Z` 预测中心后与实际 x/y 比（≤1px）；小角度下反算枢轴要按杠杆臂给容差。自定义 pivot 的每个 keyframe 都显式写 `rotation`，因为 createTween 会继承上一帧的角度；当前 runner 还禁止 pivot+scale。
 - 30 帧示例：整组 rotation 在 frame `1/7/13/20/30` 为 `0 → -3.2 → +1.6 → 0 → 0`，帽额外 `0 → -4.2 → +2.2 → 0 → 0`，用 sineInOut 缓动。终帧与静帧完全一致；运动 diff bbox 只在头部（y 71–522）。
 
 ## v0.9 扩展：partGroups 嵌套符号群组
@@ -84,7 +84,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **验证嵌套**：`convertToSymbol` 后，host 层的 libraryItem 应等于 group.name；其余层 elements=0；父 symbol 内部用 JSFL 查 `item.timeline.layers[0].frames[0].elements.length` 应是子件数（watchmaker `Head_Look_Rig`=11）。只看根层不够。
 - `run_jsfl` 也可能 EBUSY（本次在 `convertToSymbol` 群组调用）；报错里的 `.jsfl` 同 stem 的 `.result.json` 若已有值（如 `groups=1; missing=`）就从磁盘恢复结果；**不要重跑 convertToSymbol**，否则会再造 symbol。
 - 真 group 后统一旋转即可；若某个部件要额外次级运动，把它留在 group 外成为独立 partActor（本轮 `P24_cap` 留外，头组 11 件在 `Head_Look_Rig` 里）。
-- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；169/169 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。v0.9.1 的预览已经按白底重新合成并验证解码帧；v0.9.2 加入冷打开：关闭保存的 FLA → 重启 Animate → 从磁盘重开 → 重新抽帧，36/36 帧与关前完全一致（tolerance 0），v0.8 也 30/30 一致。成功运行仍有 3 条 EBUSY warning，不能称零警告首轮。
+- `watchmaker-look-01` 的旧 169/169、16→+3.0 等旋转数值是在 v0.9.2 及以前的“舞台坐标当局部坐标”错误下得到的；它们只保留了结构/冷打开/预览 QA，**不能作为绕颈运动证据**，需要在 v0.9.3 后重跑。银丝 2026 四人的修正版已重跑（秀兰 128/128、小禾 130/130、国强 126/126、老周 126/126），中心预测误差 ≤0.047px，头顶 y 稳定（0/0/2/1px）。成功运行仍有 8–9 条 EBUSY warning，不能称零警告首轮。
 
 ## 不要在此版本假设
 

@@ -133,6 +133,8 @@ runner 保留原 `hero` 单角色 plan 兼容，并增加两种结构：
 
 ## v0.8：SVG 拆件角色（watchmaker 29 件）
 
+> **2026-12-26 更正（v0.9.3）**：下文 v0.8/v0.9.1/v0.9.2 的旋转轨迹是在“把舞台枢轴当局部坐标传给 `setTransformationPoint`”的旧 bug 下产生的，实际旋转中心在画布外。这里的点名/轻摆不能当作绕颈运动证据，相关证据需在修复后重跑（见文末 v0.9.3）。
+
 runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆件 SVG + manifest 枢轴”：
 
 - `svgParts: { manifest, bboxes, layerPrefix }`：读 manifest 的 `parts` 顺序；用 `document.importFile(uri,true,false)` 逐张导入 SVG 为 Graphic；按 bbox 的 viewBox 坐标放在对应层。Animate 的 SVG 导入会裁到内容包围盒，直接放 `x=0,y=0` 不能还原原画。`bboxes` 是本次用 Edge `getBBox()` 测出的 `{ x, y }`，不是自动推导。
@@ -153,6 +155,8 @@ runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆
 证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)、[v08-watchmaker-nod-qa.metrics.json](v08-watchmaker-nod-qa.metrics.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。
 
 ## v0.9：partGroups 真嵌套符号 + watchmaker-look-01
+
+> **2026-12-26 更正（v0.9.3）**：下文的头组旋转同样绕了远枢轴，`450,480` 只是被当作局部偏移传入的数值；真实中心 = 元件中心 + 该偏移。修复见文末 v0.9.3，旧旋转证据不再作为正确颈枢轴的证明。
 
 `partGroups: [{ name, instanceName, layers, pivot, keyframes, eases }]`：把一个 `partGroup` 里各层的顶层元素用 JSFL 全部选中，`document.convertToSymbol("movie clip", name, "center")`。真实 Animate 2020 的行为：
 
@@ -189,3 +193,22 @@ QA：F1 对原始拆件合成图 MAE=2.109 / changed=3.91%（同 v0.8 baseline�
 结果：v0.9 **169/169 通过**（包括 36/36 帧完全一致，maxMae=0、mismatched=0）；v0.8 **368/368 通过**（30/30 帧完全一致，maxMae=0）。v0.9 重新打开后的抽帧、结构回读与本轮结果一致。运行仍有 **3 条 EBUSY warning**（v0.9：edit_elements、inspect_timeline:result-recovered、close_document）与 **2 条**（v0.8：edit_elements、close_document），**没有包装成零警告干净首轮**。其中一次 edit_elements EBUSY 导致部件缺失，runner 读回缺少后自动重加修复（v0.9 日志：P03_trouser_right 第一次失败，重试后补齐），然后继续完成；冷打开阶段也需要 kill/restart Animate 才能释放路径锁。这一轮是在真实试错与重试后通过，不是一次成。
 
 仍未验证：ease 实际速度曲线、全部中间帧轨迹/加速度、接缝与穿帮、SWF/HTML 实际播放、像素 QA 的自动闭环。冷打开只关闭并重启 Animate，不代表已测试其它机器/其它版本。
+
+## v0.9.3：修正 `setTransformationPoint` 局部坐标语义（P0）
+
+2026-12-26 的独立复核（Minimax）指出：plan 写的是**舞台坐标**的期望关节，而 Animate 2020 的 `document.setTransformationPoint` 按**元件局部坐标**解释。旧 runner 原样传 stage pivot，实际旋转中心 = 元件静止中心 + 该值。已用 v1 银丝 motion-test 的原始回读精确复核：
+
+- 秀兰头组 restCenter `(467.45,211.05)`，plan 目标 `(450,286)` → 实际中心 `(917.45,497.05)`；按远枢轴预测 -2.8° = `(454.02,233.37)`，Animate 回读 `(454,233.4)`；按正确颈枢轴应为 `(463.77,210.29)`。
+- 秀兰围巾垂带 restCenter `(412,429.25)` + `(450,300)` → 实际中心 `(862,729.25)`，回读与远枢轴预测同样吻合。
+- 因此 v0.8 / v0.9.1 / v0.9.2 的旋转轨迹不能当作“绕颈点头/左右轻摆”的验收证据；需要修复后重跑。
+
+P0 实现：
+
+- 新增 `lib/rig.js`：`localTransformationPoint(stagePivot, restCenter)`、`predictedCenterAfterRotation`、`impliedRotationPivot` 等纯函数。
+- `shot-runner.mjs` 在 set 之前读 restCenter，传 `local = stagePivot - restCenter`；记录 `pivotMappings`；回读 `transformationPoint` 与局部值比对，并用 `restCenter + 回读局部值` 反算舞台枢轴。
+- 每个旋转关键帧新增 **rotated center** 几何检查：用实际 Rotation_Z 预测中心并与 Animate 回读 x/y 比，容差 1px；同时反算隐含 pivot（小角度对回读四舍五入敏感，反算仅作角度自适应容差的辅助诊断）。错误用旧的远枢轴语义会被该检查抓住。
+- 新增 `test/rig.test.mjs`（黄金数来自本次真实回读），整套 **17/17 tests** 通过。
+
+修复后重跑银丝 2026 四人（`motion-test/`，每人 60 帧 @24fps，头组不含 neck，幅度约 ±1.8–2.0°）：秀兰 128/128、小禾 130/130、国强 126/126、老周 126/126 通过；所有旋转关键帧中心预测误差最大 0.047px，反算枢轴回到目标附近。秀兰头顶 y 在全部 60 帧恒为 108（修复前 108→131→89→118），小禾恒 105，国强 102–104，老周 103–104。四段重合成的 10 秒视频已重做；第一版坏证据保留在 `E:\dsh-work\银丝_人物SVG\motion-test-v1-neckbug`。
+
+还没完成：v0.8/v0.9 watchmaker 的重跑与旧文档数值替换；P1 的 manifest `rigHints` 强制读取；接缝 QA、动作曲线与 2.5D 转头。当前只完成了此报告的 P0 与银丝重测，不把旧 watchmaker 数据当修复后证据。

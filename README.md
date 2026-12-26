@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.9.2 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
+v0.9.3 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -52,13 +52,15 @@ v0.8 增加 SVG 拆件角色路径：
 - `svgParts`：按 `parts-manifest.json` 的顺序把同 viewBox 的拆件 SVG 导入为 Graphic，按 bbox 偏移摆回 29 个有序图层
 - `partActors`：把指定部件转成 Movie Clip，用 `setTransformationPoint` 设共享或自定义枢轴，再做 motion tween
 
-已在 `watchmaker-nod-01` 上跑通：29 件 SVG 导入、12 个头部部件共用以 `(450,480)` 为颈枢轴的补间，30 帧 / 1.25 秒点头回弹微表演；368/368 检查通过。见 [v08 总览](docs/v08-watchmaker-nod-contact-sheet.png)、[对比图](docs/v08-watchmaker-nod-compare.png)、[预览](docs/v08-watchmaker-nod-preview.mp4)、[v08-summary.json](docs/v08-summary.json)。
+已在 `watchmaker-nod-01` 上跑通：29 件 SVG 导入、12 个头部部件共用以 `(450,480)` 为颈枢轴的补间，30 帧 / 1.25 秒点头回弹微表演；368/368 检查通过。**注意：v0.8 的旋转轨迹受 v0.9.3 修正的枢轴语义 bug 影响，只能作结构/预览历史证据，不能当绕颈点头的证明，需重跑。** 见 [v08 总览](docs/v08-watchmaker-nod-contact-sheet.png)、[对比图](docs/v08-watchmaker-nod-compare.png)、[预览](docs/v08-watchmaker-nod-preview.mp4)、[v08-summary.json](docs/v08-summary.json)。
 
-v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip（`Head_Look_Rig` 内含 11 个 child instance），父 symbol 设共享枢轴后只驱动一个 actor。`watchmaker-look-01` 是第二段 36 帧 / 1.5 秒小幅左右轻摆：169/169 检查通过、36 张抽帧、终帧与初帧 0 像素差；帽子是人工另写关键帧的独立 actor，不是自动次级绑定。见 [v09 总览](docs/v09-watchmaker-look-contact-sheet.png)、[对比图](docs/v09-watchmaker-look-compare.png)、[预览](docs/v09-watchmaker-look-preview.mp4)、[v09-summary.json](docs/v09-summary.json)。
+v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip（`Head_Look_Rig` 内含 11 个 child instance），父 symbol 设共享枢轴后只驱动一个 actor。`watchmaker-look-01` 是第二段 36 帧 / 1.5 秒小幅左右轻摆：169/169 检查通过、36 张抽帧、终帧与初帧 0 像素差；帽子是人工另写关键帧的独立 actor，不是自动次级绑定。**同样：v0.9 旧旋转轨迹受枢轴语义 bug 影响，仍需重跑；169/169 只是旧结构证据。** 见 [v09 总览](docs/v09-watchmaker-look-contact-sheet.png)、[对比图](docs/v09-watchmaker-look-compare.png)、[预览](docs/v09-watchmaker-look-preview.mp4)、[v09-summary.json](docs/v09-summary.json)。
 
 **P0 已修（2026-12-26）**：透明抽帧直接编码为 yuv420p 会让预览变黑底；现在 runner 按 `stage.backgroundColor` 先合成 alpha 再编码，并重新解码 MP4 的第 1/中/末帧与合成源帧比对。v0.8/v0.9 watchmaker 预览已用白底重跑，169/169 与 368/368 包含解码 QA；旧黑色预览归档在 `*-before-p0-fix`。这些“检查通过”指结构回读和文件格式，不是艺术验收；原 90% 验收仍未达成。
 
 **v0.9.2 冷打开验收**：runner 会关闭保存的 FLA，重启 Animate 进程，再从磁盘重新打开，回读关键结构并重新抓全部帧，与关前逐像素比较。v0.9 是 36/36 帧完全一致，v0.8 是 30/30 帧完全一致（tolerance 0，maxMae 0）。成功运行仍有 3 / 2 条 EBUSY warnings；详情与控制情况见 [AUTOMATION.md](docs/AUTOMATION.md) 的冷打开验收一节。ease 曲线、中间帧轨迹、接缝、SWF/HTML 播放仍未自动验证。
+
+**v0.9.3 枢轴语义修正（P0）**：`document.setTransformationPoint` 接的是元件局部坐标，不是 plan 里的舞台坐标。v0.8–v0.9.2 直接传舞台 pivot，使实际旋转中心变成“元件中心 + plan pivot”，所以头是在绕远处画大弧而不是绕颈转。v0.9.3 现在先读 restCenter，传 `local = stagePivot - restCenter`，并新增几何检查：用实际 Rotation_Z 预测中心与 Animate 回读 x/y 比对（≤1px），再反算隐含枢轴。新增 `lib/rig.js` 与 `test/rig.test.mjs`，17/17 测试通过。修正后银丝 2026 四人重测均通过（128/130/126/126 项），秀兰头顶 y 60 帧全部 108px，最大中心预测误差 0.047px。详见 [AUTOMATION.md](docs/AUTOMATION.md) 的 v0.9.3 一节；watchmaker 旧旋转证据尚待重跑。
 
 ## 环境要求
 
@@ -184,6 +186,7 @@ node --test test/*.test.mjs
 index.js             DSH Host 插件与工具定义
 lib/xfl.js           XFL 解析、检查、子树旋转逻辑
 lib/raster.js        PNG contact sheet、参考对比与指标
+lib/rig.js           setTransformationPoint 局部坐标换算与旋转几何预测
 lib/skill.js         内嵌技能读取与 ctx.skills.register 注册
 skills/              animate-xfl-workflow / animate-shot-builder 的 SKILL.md
 docs/AUTOMATION.md   90% 自动化验收基线与 pilot-01 证据
@@ -191,6 +194,7 @@ docs/pilot-01-*      抽帧总览、修订前后对比、MP4 预览与 FLA
 test/xfl.test.mjs    XFL 工具测试
 test/qa.test.mjs     质检图像工具测试
 test/skill.test.mjs  内置技能测试
+test/rig.test.mjs    枢轴语义 / 远枢轴黄金数测试
 locale/              插件管理器标题与描述
 icon.svg             原创 36×36 图标
 cordis.patch.yml     DSH bundle patch
