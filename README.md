@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.9.1 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
+v0.9.2 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -52,11 +52,13 @@ v0.8 增加 SVG 拆件角色路径：
 - `svgParts`：按 `parts-manifest.json` 的顺序把同 viewBox 的拆件 SVG 导入为 Graphic，按 bbox 偏移摆回 29 个有序图层
 - `partActors`：把指定部件转成 Movie Clip，用 `setTransformationPoint` 设共享或自定义枢轴，再做 motion tween
 
-已在 `watchmaker-nod-01` 上跑通：29 件 SVG 导入、12 个头部部件共用以 `(450,480)` 为颈枢轴的补间，30 帧 / 1.25 秒点头回弹微表演；329/329 检查通过。见 [v08 总览](docs/v08-watchmaker-nod-contact-sheet.png)、[对比图](docs/v08-watchmaker-nod-compare.png)、[预览](docs/v08-watchmaker-nod-preview.mp4)、[v08-summary.json](docs/v08-summary.json)。
+已在 `watchmaker-nod-01` 上跑通：29 件 SVG 导入、12 个头部部件共用以 `(450,480)` 为颈枢轴的补间，30 帧 / 1.25 秒点头回弹微表演；368/368 检查通过。见 [v08 总览](docs/v08-watchmaker-nod-contact-sheet.png)、[对比图](docs/v08-watchmaker-nod-compare.png)、[预览](docs/v08-watchmaker-nod-preview.mp4)、[v08-summary.json](docs/v08-summary.json)。
 
-v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip（`Head_Look_Rig` 内含 11 个 child instance），父 symbol 设共享枢轴后只驱动一个 actor。`watchmaker-look-01` 是第二段 36 帧 / 1.5 秒小幅左右轻摆：124/124 检查通过、36 张抽帧、终帧与初帧 0 像素差；帽子是人工另写关键帧的独立 actor，不是自动次级绑定。见 [v09 总览](docs/v09-watchmaker-look-contact-sheet.png)、[对比图](docs/v09-watchmaker-look-compare.png)、[预览](docs/v09-watchmaker-look-preview.mp4)、[v09-summary.json](docs/v09-summary.json)。
+v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip（`Head_Look_Rig` 内含 11 个 child instance），父 symbol 设共享枢轴后只驱动一个 actor。`watchmaker-look-01` 是第二段 36 帧 / 1.5 秒小幅左右轻摆：169/169 检查通过、36 张抽帧、终帧与初帧 0 像素差；帽子是人工另写关键帧的独立 actor，不是自动次级绑定。见 [v09 总览](docs/v09-watchmaker-look-contact-sheet.png)、[对比图](docs/v09-watchmaker-look-compare.png)、[预览](docs/v09-watchmaker-look-preview.mp4)、[v09-summary.json](docs/v09-summary.json)。
 
-**P0 已修（2026-12-26）**：透明抽帧直接编码为 yuv420p 会让预览变黑底；现在 runner 按 `stage.backgroundColor` 先合成 alpha 再编码，并重新解码 MP4 的第 1/中/末帧与合成源帧比对。v0.8/v0.9 watchmaker 预览已用白底重跑，124/124 与 329/329 包含解码 QA；旧黑色预览归档在 `*-before-p0-fix`。这些“检查通过”指结构回读和文件格式，不是艺术验收；原 90% 验收仍未达成。
+**P0 已修（2026-12-26）**：透明抽帧直接编码为 yuv420p 会让预览变黑底；现在 runner 按 `stage.backgroundColor` 先合成 alpha 再编码，并重新解码 MP4 的第 1/中/末帧与合成源帧比对。v0.8/v0.9 watchmaker 预览已用白底重跑，169/169 与 368/368 包含解码 QA；旧黑色预览归档在 `*-before-p0-fix`。这些“检查通过”指结构回读和文件格式，不是艺术验收；原 90% 验收仍未达成。
+
+**v0.9.2 冷打开验收**：runner 会关闭保存的 FLA，重启 Animate 进程，再从磁盘重新打开，回读关键结构并重新抓全部帧，与关前逐像素比较。v0.9 是 36/36 帧完全一致，v0.8 是 30/30 帧完全一致（tolerance 0，maxMae 0）。成功运行仍有 3 / 2 条 EBUSY warnings；详情与控制情况见 [AUTOMATION.md](docs/AUTOMATION.md) 的冷打开验收一节。ease 曲线、中间帧轨迹、接缝、SWF/HTML 播放仍未自动验证。
 
 ## 环境要求
 

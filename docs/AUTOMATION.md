@@ -148,7 +148,7 @@ runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆
 - 帽 extra：`0° → -4.2° → +2.2° → 0° → 0°`
 - ease：sineInOut ×3，尾声 linear
 
-结果：**329/329 自动结构回读检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、60 个 motion offset、位置/rest 回读、layer order、capture/contact/preview，以及 3 张解码 MP4 帧与合成源帧的 MAE ≤8（实测 0.649–0.652）和 corner RGB=255,255,255。没有手工时间轴编辑；一次 runner 调用（含大量 EBUSY 只读恢复）约 137.5 秒。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
+结果：**368/368 自动结构回读检查通过、30 张真实抽帧、30 帧 H.264 900×1200 @24fps / 1.25s**。检查含 29 个部件 libraryItem、29 层 span、12 个 pivot、60 个 rotation 关键帧值、60 个 motion offset、位置/rest 回读、layer order、capture/contact/preview，以及 3 张解码 MP4 帧与合成源帧的 MAE ≤8（实测 0.649–0.652）和 corner RGB=255,255,255，另含 30/30 帧冷打开重开逐像素一致。没有手工时间轴编辑；一次 runner 调用（含 EBUSY 只读恢复与冷打开重启）约 204.3 秒，并有 2 条 EBUSY warning。图看：F7 头组轻倾、F13 回弹、F20/F30 回到原站姿；diff 包围盒只在头部区域（F7 bbox `x=267–606, y=71–522`），F20/F30 对 F1 为 0 像素变化。F1 对拆件合成参考 PNG 的 MAE=2.109 / 3.91%（阈值 8），与上一轮 29 件重组一致。
 
 证据：[v08-watchmaker-nod-contact-sheet.png](v08-watchmaker-nod-contact-sheet.png)、[v08-watchmaker-nod-compare.png](v08-watchmaker-nod-compare.png)、[v08-watchmaker-nod-preview.mp4](v08-watchmaker-nod-preview.mp4)、[v08-summary.json](v08-summary.json)、[v08-watchmaker-nod-qa.metrics.json](v08-watchmaker-nod-qa.metrics.json)。第一次 nod 验证失败：旧 validation 把旋转后的 element.x/y 当静帧中心比较（非中心枢轴时它会随旋转移动）；改成验 `transformationPoint` + motionKeyframes 后重跑全过。仍是单角色、单个 30 帧点头微表演；不等于任意动画的 90%。
 
@@ -163,7 +163,7 @@ runner 新增 `svgParts` 和 `partActors`，专门处理“同一 viewBox 的拆
 
 ### watchmaker-look-01：第二段 36 帧微表演
 
-900×1200 @24fps，36 帧 / 1.5 秒，36 张抽帧；**124/124 自动结构回读检查通过**，约 73.5 秒。`partGroups[0]=Head_Look_Rig`（11 层、颈枢轴 450,480）；`partActors=[P24_cap → look_cap_mc]`（同枢轴）：
+900×1200 @24fps，36 帧 / 1.5 秒，36 张抽帧；**169/169 自动结构回读检查通过**，约 166.6 秒（含冷打开重启），并有 3 条 EBUSY warning。`partGroups[0]=Head_Look_Rig`（11 层、颈枢轴 450,480）；`partActors=[P24_cap → look_cap_mc]`（同枢轴）：
 
 - 头组 rotation @ frame 1/9/18/27/36：`0 → -3.4° → +3.0° → -1.2° → 0`，sineInOut ×3 + 尾 linear
 - 帽子 rotation：`0 → -4.5° → +4.0° → -1.7° → 0`
@@ -176,8 +176,16 @@ QA：F1 对原始拆件合成图 MAE=2.109 / changed=3.91%（同 v0.8 baseline�
 
 独立只读审查抓到真实成片缺陷：Animate 的 `capture_frame` PNG 带 alpha，旧 runner 把透明 PNG 直接交给 ffmpeg 的 `yuv420p`，**v0.8/v0.9 的 watchmaker MP4 实际是黑底**，而 contact sheet/像素对比先用白底 flatten，掩盖了问题。已复核：旧 MP4 解码首/中帧的多个背景采样点都是 RGB(0,0,0)，与 QA 的白底不一致。
 
-修复：`scripts/shot-runner.mjs` 在编码前用 `flattenOnColor(readPng(...), stage.backgroundColor)` 合成每张预览帧；watchmaker plan 的 stage 背景改为 `#FFFFFF` 以匹配原参考；ffmpeg 后用 ffmpeg 重新解码 MP4 的第 1、中、末帧，和合成源帧算 MAE，并检查无 `plan.background` 时左上角 RGB=预期背景。v0.9 的 124 项检查里，decoded 三项 MAE=0.646/0.668/0.672、corner=255,255,255，全部通过；v0.8 的 329 项重跑也通过（MAE 0.649–0.652）。旧的黑色预览证据已由新重跑覆盖，原失败现场保留在 `animate-automation-v0*/shots/*-before-p0-fix/`。
+修复：`scripts/shot-runner.mjs` 在编码前用 `flattenOnColor(readPng(...), stage.backgroundColor)` 合成每张预览帧；watchmaker plan 的 stage 背景改为 `#FFFFFF` 以匹配原参考；ffmpeg 后用 ffmpeg 重新解码 MP4 的第 1、中、末帧，和合成源帧算 MAE，并检查无 `plan.background` 时左上角 RGB=预期背景。v0.9 的 169 项检查里，decoded 三项 MAE=0.646/0.668/0.672、corner=255,255,255，全部通过；v0.8 的 368 项重跑也通过（MAE 0.649–0.652）。旧的黑色预览证据已由新重跑覆盖，原失败现场保留在 `animate-automation-v0*/shots/*-before-p0-fix/`。
 
 同时修了审查报告里的校验缺口：partGroup 与 actors/sequence 层冲突、group.layers 必须连续、host 必须是最上层被选层、父 symbol 内部项数与顺序回读、自定义枢轴 actor 每个 keyframe 必须显式 rotation/不支持 scale；新增 motion offset 检查，枢轴容差改为 1px，EBUSY 恢复兼容 `.result.json` 的 unlink 路径。并纠正了文案：只有“固定模板修补后 smoke 结构通过”，不是原 90% 验收达成；“左右张望”改为“小幅左右轻摆”；自动检查指结构回读，视觉判断仍人工看图。参考图 `watchmaker-parts-reassembled-reference.png` 已入库（SHA-256 `a84b691529c029562a63bfccfaccb888374af686b19eaf633322db8d1e32807e`）。
 
-仍未验证（不要从 124/329 项通过外推）：ease 是否产生预期速度曲线、全部中间帧的轨迹/加速度、头颈接缝和遮挡/穿帮、保存后冷打开 FLA 再抽帧、SWF/HTML 实际播放；`publish` 的 `compilerOutput` 仍可能是 unavailable。像素 QA 仍是独立步骤，不是 runner 自动触发；参考图选择与视觉判断仍由人或审查模型完成。当前唯一多级证据仍是手工设计固定的 1 层 group；v0.10 不应急着做任意深度递归。
+仍未验证（不要从 169/368 项通过外推）：ease 是否产生预期速度曲线、全部中间帧的轨迹/加速度、头颈接缝和遮挡/穿帮、SWF/HTML 实际播放；`publish` 的 `compilerOutput` 仍可能是 unavailable。像素 QA 仍是独立步骤，不是 runner 自动触发；参考图选择与视觉判断仍由人或审查模型完成。当前唯一多级证据仍是手工设计固定的 1 层 group；v0.10 不应急着做任意深度递归。
+
+## 复核后补：冷打开验收（v0.9.2）
+
+复核指出冷打开 FLA、实际播放和 ease 曲线等仍未验证，且成功运行仍有 EBUSY warnings。对最优先的冷打开项，runner 新增 `plan.coldOpen: { dir, tolerance, restartAnimate, animateExe }`：在保存、发布、预览之后关闭文档，**杀掉并重启 Animate.exe**（实测 Animate 2020 在同进程 `close_document` 后仍锁住原 FLA 路径，同一进程连续 `open_document` 4 次都失败；而重启后原路径可打开），再 `open_document` 从磁盘重开同一个已保存 FLA。打开后检查 active document、文件名、layer order，以及首帧 `inspect_timeline.layers` 与关前完全相同；随后重新抓全部帧，用 tolerance=0 对每帧的 RGBA 四通道逐像素比对。
+
+结果：v0.9 **169/169 通过**（包括 36/36 帧完全一致，maxMae=0、mismatched=0）；v0.8 **368/368 通过**（30/30 帧完全一致，maxMae=0）。v0.9 重新打开后的抽帧、结构回读与本轮结果一致。运行仍有 **3 条 EBUSY warning**（v0.9：edit_elements、inspect_timeline:result-recovered、close_document）与 **2 条**（v0.8：edit_elements、close_document），**没有包装成零警告干净首轮**。其中一次 edit_elements EBUSY 导致部件缺失，runner 读回缺少后自动重加修复（v0.9 日志：P03_trouser_right 第一次失败，重试后补齐），然后继续完成；冷打开阶段也需要 kill/restart Animate 才能释放路径锁。这一轮是在真实试错与重试后通过，不是一次成。
+
+仍未验证：ease 实际速度曲线、全部中间帧轨迹/加速度、接缝与穿帮、SWF/HTML 实际播放、像素 QA 的自动闭环。冷打开只关闭并重启 Animate，不代表已测试其它机器/其它版本。

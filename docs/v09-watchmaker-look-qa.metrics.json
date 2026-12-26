@@ -19,7 +19,7 @@
       "index": 0,
       "label": "original vs look F1 rest",
       "reference": "E:\\dsh-work\\character-designs\\watchmaker-1930\\watchmaker-parts-reassembled.png",
-      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-140244-575.png",
       "ok": true,
       "error": null,
       "size": {
@@ -45,8 +45,8 @@
     {
       "index": 1,
       "label": "F1 vs look F9 -3.4deg",
-      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
-      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\9-20261226-045407-660.png",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-140244-575.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\9-20261226-140245-589.png",
       "ok": true,
       "error": null,
       "size": {
@@ -72,8 +72,8 @@
     {
       "index": 2,
       "label": "F1 vs look F18 +3.0deg",
-      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
-      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\18-20261226-045409-766.png",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-140244-575.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\18-20261226-140246-738.png",
       "ok": true,
       "error": null,
       "size": {
@@ -99,8 +99,8 @@
     {
       "index": 3,
       "label": "F1 vs look F27 -1.2deg",
-      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
-      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\27-20261226-045412-791.png",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-140244-575.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\27-20261226-140248-524.png",
       "ok": true,
       "error": null,
       "size": {
@@ -126,8 +126,8 @@
     {
       "index": 4,
       "label": "F1 vs look F36 rest",
-      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-045405-825.png",
-      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\36-20261226-045414-908.png",
+      "reference": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\1-20261226-140244-575.png",
+      "current": "E:\\dsh-work\\animate-automation-v09\\shots\\watchmaker-look-01\\outputs\\raw-v1\\36-20261226-140249-659.png",
       "ok": true,
       "error": null,
       "size": {

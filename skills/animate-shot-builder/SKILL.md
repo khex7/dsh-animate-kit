@@ -84,7 +84,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 - **验证嵌套**：`convertToSymbol` 后，host 层的 libraryItem 应等于 group.name；其余层 elements=0；父 symbol 内部用 JSFL 查 `item.timeline.layers[0].frames[0].elements.length` 应是子件数（watchmaker `Head_Look_Rig`=11）。只看根层不够。
 - `run_jsfl` 也可能 EBUSY（本次在 `convertToSymbol` 群组调用）；报错里的 `.jsfl` 同 stem 的 `.result.json` 若已有值（如 `groups=1; missing=`）就从磁盘恢复结果；**不要重跑 convertToSymbol**，否则会再造 symbol。
 - 真 group 后统一旋转即可；若某个部件要额外次级运动，把它留在 group 外成为独立 partActor（本轮 `P24_cap` 留外，头组 11 件在 `Head_Look_Rig` 里）。
-- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；124/124 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。v0.9.1 的预览已经按白底重新合成并验证解码帧。
+- `watchmaker-look-01`：36 帧 / 24fps，头组 `0→-3.4→+3.0→-1.2→0`，帽 `0→-4.5→+4.0→-1.7→0`；169/169 check、36 抽帧、终帧与初帧 0 像素差，F9 changed 7.31%。v0.9.1 的预览已经按白底重新合成并验证解码帧；v0.9.2 加入冷打开：关闭保存的 FLA → 重启 Animate → 从磁盘重开 → 重新抽帧，36/36 帧与关前完全一致（tolerance 0），v0.8 也 30/30 一致。成功运行仍有 3 条 EBUSY warning，不能称零警告首轮。
 
 ## 不要在此版本假设
 

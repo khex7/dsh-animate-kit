@@ -19,7 +19,7 @@
       "index": 0,
       "label": "original vs nod F1 rest",
       "reference": "E:\\dsh-work\\character-designs\\watchmaker-1930\\watchmaker-parts-reassembled.png",
-      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-140627-289.png",
       "ok": true,
       "error": null,
       "size": {
@@ -45,8 +45,8 @@
     {
       "index": 1,
       "label": "F1 vs nod F7",
-      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
-      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\7-20261226-045650-210.png",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-140627-289.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\7-20261226-140628-036.png",
       "ok": true,
       "error": null,
       "size": {
@@ -72,8 +72,8 @@
     {
       "index": 2,
       "label": "F1 vs nod F13",
-      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
-      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\13-20261226-045651-621.png",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-140627-289.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\13-20261226-140628-787.png",
       "ok": true,
       "error": null,
       "size": {
@@ -99,8 +99,8 @@
     {
       "index": 3,
       "label": "F1 vs nod F20 rest",
-      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
-      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\20-20261226-045653-315.png",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-140627-289.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\20-20261226-140629-676.png",
       "ok": true,
       "error": null,
       "size": {
@@ -121,8 +121,8 @@
     {
       "index": 4,
       "label": "F1 vs nod F30 rest",
-      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-045648-880.png",
-      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\30-20261226-045656-531.png",
+      "reference": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\1-20261226-140627-289.png",
+      "current": "E:\\dsh-work\\animate-automation-v08\\shots\\watchmaker-nod-01\\outputs\\raw-v1\\30-20261226-140631-607.png",
       "ok": true,
       "error": null,
       "size": {

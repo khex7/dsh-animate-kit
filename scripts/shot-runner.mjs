@@ -440,6 +440,13 @@ async function run(planPath, options) {
     const layerOps = [{ op: 'renameLayer', layer: defaultLayer, name: plan.layers[0] }];
     for (const layer of plan.layers.slice(1)) layerOps.push({ op: 'addLayer', name: layer });
     await write('edit_timeline', { document: documentName, timeline: 0, ops: layerOps });
+    const layerSetupView = await read('inspect_timeline', { document: documentName, timeline: 0, frame: 1, geometry: true });
+    const layerSetupNames = layerSetupView.layers?.map((layer) => layer.name) ?? [];
+    result.layerSetup = layerSetupNames;
+    addCheck('all plan layers exist after layer creation', layerSetupNames.length === plan.layers.length && plan.layers.every((name) => layerSetupNames.includes(name)), `got ${layerSetupNames.length}/${plan.layers.length}: ${layerSetupNames.join(', ')}`);
+    if (layerSetupNames.length !== plan.layers.length || !plan.layers.every((name) => layerSetupNames.includes(name))) {
+      fail(`layer setup incomplete: expected ${plan.layers.length}, got ${layerSetupNames.length}`);
+    }
 
     if (plan.background) {
       await write('edit_elements', {
@@ -454,21 +461,54 @@ async function run(planPath, options) {
       // measured viewBox-space bbox offset to restore the original composition.
       // Use one edit_elements call per layer: a single 29-op add changed/stopped
       // after 7 operations in the real Animate 2020 test.
+      const recoverableAddError = (error) => /Could not add Library item|EBUSY/i.test(String(error?.message ?? error));
+      result.svgPartAddRetries = [];
       for (const part of svgParts.parts) {
-        await write('edit_elements', {
-          document: documentName,
-          timeline: 0,
-          ops: [{ op: 'add', item: part.file, layer: part.layer, frame: 1, x: part.x, y: part.y }],
-        });
+        try {
+          await write('edit_elements', {
+            document: documentName,
+            timeline: 0,
+            ops: [{ op: 'add', item: part.file, layer: part.layer, frame: 1, x: part.x, y: part.y }],
+          });
+        } catch (error) {
+          if (!recoverableAddError(error)) throw error;
+          result.svgPartAddRetries.push({ layer: part.layer, firstTryError: String(error?.message ?? error).slice(0, 240) });
+        }
       }
-      const placedView = await read('inspect_timeline', {
+      const readPlaced = () => read('inspect_timeline', {
         document: documentName,
         timeline: 0,
         frame: 1,
         layers: svgParts.parts.map((part) => part.layer),
         geometry: true,
       });
-      const placedLayers = new Map((placedView.layers ?? []).map((layer) => [layer.name, layer]));
+      let placedView = await readPlaced();
+      let placedLayers = new Map((placedView.layers ?? []).map((layer) => [layer.name, layer]));
+      let missingPlaced = svgParts.parts.filter((part) => {
+        const layer = placedLayers.get(part.layer);
+        return !(layer?.elements?.length === 1 && layer.elements[0]?.libraryItem === part.file);
+      });
+      for (let attempt = 1; attempt <= 4 && missingPlaced.length > 0; attempt++) {
+        for (const part of missingPlaced) {
+          try {
+            await write('edit_elements', {
+              document: documentName,
+              timeline: 0,
+              ops: [{ op: 'add', item: part.file, layer: part.layer, frame: 1, x: part.x, y: part.y }],
+            });
+          } catch (error) {
+            if (!recoverableAddError(error)) throw error;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        placedView = await readPlaced();
+        placedLayers = new Map((placedView.layers ?? []).map((layer) => [layer.name, layer]));
+        missingPlaced = svgParts.parts.filter((part) => {
+          const layer = placedLayers.get(part.layer);
+          return !(layer?.elements?.length === 1 && layer.elements[0]?.libraryItem === part.file);
+        });
+        result.svgPartAddRetries.push({ attempt, stillMissing: missingPlaced.map((part) => part.layer) });
+      }
       result.svgPartsReadback = [];
       for (const part of svgParts.parts) {
         const layer = placedLayers.get(part.layer);
@@ -956,6 +996,147 @@ async function run(planPath, options) {
           const bg = previewBackground;
           addCheck(`preview decoded frame ${entry.frame} background`, Math.abs(entry.backgroundRgb[0] - bg[0]) <= 4 && Math.abs(entry.backgroundRgb[1] - bg[1]) <= 4 && Math.abs(entry.backgroundRgb[2] - bg[2]) <= 4, `corner rgb=${JSON.stringify(entry.backgroundRgb)}, expected=${JSON.stringify(bg)}`);
         }
+      }
+    }
+
+    if (plan.coldOpen && documentName) {
+      // Cold-open acceptance: close the saved FLA (not just a document switch),
+      // reopen it from disk, read the timeline again and recapture the frames.
+      // This catches unsaved in-memory state, unreliable persistence and capture
+      // differences that all pre-close checks cannot see.
+      const cold = plan.coldOpen;
+      const coldStart = cold.start ?? captureStart;
+      const coldEnd = cold.end ?? captureEnd;
+      const coldDir = path.resolve(plan.workDir, cold.dir ?? 'outputs/raw-cold-open');
+      fs.mkdirSync(coldDir, { recursive: true });
+      result.coldOpen = { close: null, reopened: null, captures: [], compare: [] };
+      try {
+        result.coldOpen.close = await write('close_document', { document: documentName, discardUnsavedChanges: true });
+      } catch (error) {
+        if (!String(error?.message ?? error).includes('EBUSY')) throw error;
+        result.coldOpen.close = { afterEbusy: true };
+      }
+      const closedState = await read('get_status', {});
+      const stillOpen = (closedState.documents ?? []).some((doc) => doc.name === documentName);
+      addCheck('cold open: document closed before reopen', !stillOpen, JSON.stringify(closedState.documents ?? []).slice(0, 400));
+      if (stillOpen) fail('coldOpen: close_document left the source document open');
+
+      if (cold.restartAnimate) {
+        // Animate 2020 keeps the just-closed original FLA path locked inside
+        // the same process (observed: open_document fails repeatedly while a
+        // byte-identical copy opens). A real process restart releases that
+        // lock and proves the saved file can be opened by a fresh Animate.
+        if (!cold.animateExe || !fs.existsSync(cold.animateExe)) fail(`coldOpen.restartAnimate 需要存在的 animateExe：${cold.animateExe}`);
+        result.coldOpen.processRestart = { animateExe: cold.animateExe, kill: null, restarted: false };
+        const killed = spawnSync('taskkill', ['/IM', 'Animate.exe', '/F'], { encoding: 'utf8' });
+        result.coldOpen.processRestart.kill = { status: killed.status, stdout: killed.stdout ?? '', stderr: killed.stderr ?? '' };
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        const animateProcess = spawn(cold.animateExe, [], { detached: true, stdio: 'ignore' });
+        animateProcess.unref();
+        for (let attempt = 0; attempt < 75; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          try {
+            const state = await read('get_status', {});
+            if (state?.animate === 'responding') {
+              result.coldOpen.processRestart.restarted = true;
+              break;
+            }
+          } catch {
+            // Animate is still starting; retry get_status.
+          }
+        }
+        addCheck('cold open: Animate restarted and responding', result.coldOpen.processRestart.restarted, JSON.stringify(result.coldOpen.processRestart.kill ?? null).slice(0, 300));
+        if (!result.coldOpen.processRestart.restarted) fail('coldOpen: Animate did not become responsive after restart');
+      }
+
+      let reopened = null;
+      let openLastError = null;
+      result.coldOpen.openAttempts = [];
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        try {
+          const candidate = await write('open_document', { path: plan.flaPath });
+          if (candidate?.name) {
+            reopened = candidate;
+            break;
+          }
+          result.coldOpen.openAttempts.push({ attempt, error: 'open_document returned no name' });
+        } catch (error) {
+          openLastError = error;
+          result.coldOpen.openAttempts.push({ attempt, error: String(error?.message ?? error).slice(0, 300) });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (!reopened?.name) throw openLastError ?? new Error('coldOpen: open_document did not return a document name');
+      documentName = reopened.name;
+      result.coldOpen.reopened = reopened;
+      const reopenedStatus = await read('get_status', {});
+      result.coldOpen.status = { activeDocument: reopenedStatus.activeDocument ?? null, documents: reopenedStatus.documents ?? [] };
+      addCheck('cold open: reopened FLA is active', reopenedStatus.activeDocument?.name === documentName, JSON.stringify(reopenedStatus.activeDocument ?? null).slice(0, 300));
+      addCheck('cold open: reopened filename matches', documentName === finishedDocumentName, `documentName=${documentName}, expected=${finishedDocumentName}`);
+      const reopenedView = await read('inspect_timeline', { document: documentName, timeline: 0, frame: 1, geometry: true });
+      const reopenedNames = reopenedView.layers?.map((layer) => layer.name) ?? [];
+      addCheck('cold open: layer order preserved', JSON.stringify(reopenedNames) === JSON.stringify(layerNames), `reopened=${JSON.stringify(reopenedNames)}`);
+      addCheck('cold open: timeline readback matches pre-close view', JSON.stringify(reopenedView.layers) === JSON.stringify(finalView.layers), 'first-frame inspect_timeline layers differ after reopen');
+      result.coldOpen.layerOrder = reopenedNames;
+
+      const coldCaptured = [];
+      for (let start = coldStart; start <= coldEnd; start += 24) {
+        const end = Math.min(coldEnd, start + 23);
+        const beforeFiles = new Set(fs.readdirSync(coldDir));
+        const blocks = await write('capture_frame', { range: { start, end }, dir: coldDir });
+        let frames = (Array.isArray(blocks) ? blocks : [blocks]).filter((item) => item && typeof item.path === 'string' && Number.isInteger(item.frame));
+        if (frames.length === 0) {
+          for (const name of fs.readdirSync(coldDir)) {
+            if (beforeFiles.has(name) || !name.endsWith('.png')) continue;
+            const match = /^(\d+)-/.exec(name);
+            if (match) {
+              const recoveredPath = path.join(coldDir, name);
+              const recoveredImage = readPng(recoveredPath);
+              frames.push({ frame: Number(match[1]), path: recoveredPath, width: recoveredImage.width, height: recoveredImage.height });
+            }
+          }
+        }
+        coldCaptured.push(...frames);
+      }
+      coldCaptured.sort((a, b) => a.frame - b.frame);
+      for (const item of coldCaptured) {
+        const image = readPng(item.path);
+        item.width = image.width;
+        item.height = image.height;
+      }
+      result.coldOpen.captures = coldCaptured.map((item) => ({ frame: item.frame, path: item.path, width: item.width, height: item.height }));
+      addCheck('cold open: capture count', coldCaptured.length === captured.length, `got ${coldCaptured.length}, expected ${captured.length}`);
+      addCheck('cold open: capture frame numbers', JSON.stringify(coldCaptured.map((item) => item.frame)) === JSON.stringify(captured.map((item) => item.frame)), 'reopened capture frames differ');
+      const coldTolerance = cold.tolerance ?? 0;
+      const requestedFrames = cold.compareFrames ? new Set(cold.compareFrames) : null;
+      for (const before of captured) {
+        if (requestedFrames && !requestedFrames.has(before.frame)) continue;
+        const after = coldCaptured.find((item) => item.frame === before.frame);
+        if (!after) {
+          addCheck(`cold open frame ${before.frame} matches pre-close`, false, 'no capture after reopen');
+          continue;
+        }
+        const a = readPng(before.path);
+        const b = readPng(after.path);
+        if (a.width !== b.width || a.height !== b.height) {
+          addCheck(`cold open frame ${before.frame} matches pre-close`, false, `size ${a.width}x${a.height} vs ${b.width}x${b.height}`);
+          continue;
+        }
+        let changedPixels = 0;
+        let sum = 0;
+        for (let i = 0; i < a.width * a.height; i++) {
+          let changed = false;
+          for (let channel = 0; channel < 4; channel++) {
+            const diff = Math.abs(a.data[i * 4 + channel] - b.data[i * 4 + channel]);
+            sum += diff;
+            if (diff > coldTolerance) changed = true;
+          }
+          if (changed) changedPixels += 1;
+        }
+        const mae = sum / (a.width * a.height * 4);
+        const entry = { frame: before.frame, changedPixels, changedPercent: changedPixels / (a.width * a.height) * 100, mae, tolerance: coldTolerance };
+        result.coldOpen.compare.push(entry);
+        addCheck(`cold open frame ${before.frame} matches pre-close`, changedPixels === 0 && mae <= (cold.maxMae ?? 0), `changed=${changedPixels}, mae=${mae.toFixed(4)}, tolerance=${coldTolerance}`);
       }
     }
 
