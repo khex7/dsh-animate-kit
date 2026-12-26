@@ -207,8 +207,21 @@ P0 实现：
 - 新增 `lib/rig.js`：`localTransformationPoint(stagePivot, restCenter)`、`predictedCenterAfterRotation`、`impliedRotationPivot` 等纯函数。
 - `shot-runner.mjs` 在 set 之前读 restCenter，传 `local = stagePivot - restCenter`；记录 `pivotMappings`；回读 `transformationPoint` 与局部值比对，并用 `restCenter + 回读局部值` 反算舞台枢轴。
 - 每个旋转关键帧新增 **rotated center** 几何检查：用实际 Rotation_Z 预测中心并与 Animate 回读 x/y 比，容差 1px；同时反算隐含 pivot（小角度对回读四舍五入敏感，反算仅作角度自适应容差的辅助诊断）。错误用旧的远枢轴语义会被该检查抓住。
-- 新增 `test/rig.test.mjs`（黄金数来自本次真实回读），整套 **17/17 tests** 通过。
+- 新增 `test/rig.test.mjs`（黄金数来自本次真实回读），整套 **18/18 tests** 通过。
 
 修复后重跑银丝 2026 四人（`motion-test/`，每人 60 帧 @24fps，头组不含 neck，幅度约 ±1.8–2.0°）：秀兰 128/128、小禾 130/130、国强 126/126、老周 126/126 通过；所有旋转关键帧中心预测误差最大 0.047px，反算枢轴回到目标附近。秀兰头顶 y 在全部 60 帧恒为 108（修复前 108→131→89→118），小禾恒 105，国强 102–104，老周 103–104。四段重合成的 10 秒视频已重做；第一版坏证据保留在 `E:\dsh-work\银丝_人物SVG\motion-test-v1-neckbug`。
 
-还没完成：v0.8/v0.9 watchmaker 的重跑与旧文档数值替换；P1 的 manifest `rigHints` 强制读取；接缝 QA、动作曲线与 2.5D 转头。当前只完成了此报告的 P0 与银丝重测，不把旧 watchmaker 数据当修复后证据。
+还没完成：v0.8/v0.9 watchmaker 的重跑与旧文档数值替换；接缝 QA、动作曲线与 2.5D 转头。P1 的 manifest `rigHints` 强制读取已在 v0.9.4 完成（见下）。当前只完成了此报告的 P0/P1 与银丝重测，不把旧 watchmaker 数据当修复后证据。
+
+## v0.9.4：`rigHint` 强制契约（P1）
+
+`partGroups[]` / `partActors[]` 现在可写 `rigHint: "wholeHead"`，runner 从 manifest 的 `rigHints` 解析：
+
+- manifest `rigHints.<name>.layers` 里的**部件 id**，按 manifest 顺序映射成 runner 层名 `P##_id`；
+- 如果 plan 省略 `layers` / `pivot`，自动从 hint 取值；
+- 如果 plan 显式给出 `layers` / `pivot`，必须与 hint 完全一致，否则在创建文档之前失败并列出两边的差异；
+- `partActors[].rigHint` 只允许解析出单个 layer，并可提供 pivot；结果记录在 `result.rigContracts`。
+
+实测：`rig-hint-smoke-xiulan` plan 的头组只写 `rigHint: "wholeHead"`、不写 layers/pivot，真实 Animate 运行 **128/128** 通过，`result.rigContracts` 记录到 11 层与 pivot `(450,286)`。两个负例（删一层、把 pivot.x 改成 451）都在进入 Animate 前以明确错误拒绝。`test/rig.test.mjs` 新增解析测试，整套 **18/18 tests** 通过。
+
+注意：这个契约保证 plan 与 manifest 一致，不保证 manifest 的 hint 在解剖上正确；若 hint 自己把 neck 塞进 wholeHead，仍会被如实执行。接缝 / 遮挡 QA 仍是下一步。

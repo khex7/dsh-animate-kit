@@ -8,7 +8,7 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.9.3 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
+v0.9.4 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
@@ -60,7 +60,9 @@ v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip
 
 **v0.9.2 冷打开验收**：runner 会关闭保存的 FLA，重启 Animate 进程，再从磁盘重新打开，回读关键结构并重新抓全部帧，与关前逐像素比较。v0.9 是 36/36 帧完全一致，v0.8 是 30/30 帧完全一致（tolerance 0，maxMae 0）。成功运行仍有 3 / 2 条 EBUSY warnings；详情与控制情况见 [AUTOMATION.md](docs/AUTOMATION.md) 的冷打开验收一节。ease 曲线、中间帧轨迹、接缝、SWF/HTML 播放仍未自动验证。
 
-**v0.9.3 枢轴语义修正（P0）**：`document.setTransformationPoint` 接的是元件局部坐标，不是 plan 里的舞台坐标。v0.8–v0.9.2 直接传舞台 pivot，使实际旋转中心变成“元件中心 + plan pivot”，所以头是在绕远处画大弧而不是绕颈转。v0.9.3 现在先读 restCenter，传 `local = stagePivot - restCenter`，并新增几何检查：用实际 Rotation_Z 预测中心与 Animate 回读 x/y 比对（≤1px），再反算隐含枢轴。新增 `lib/rig.js` 与 `test/rig.test.mjs`，17/17 测试通过。修正后银丝 2026 四人重测均通过（128/130/126/126 项），秀兰头顶 y 60 帧全部 108px，最大中心预测误差 0.047px。详见 [AUTOMATION.md](docs/AUTOMATION.md) 的 v0.9.3 一节；watchmaker 旧旋转证据尚待重跑。
+**v0.9.3 枢轴语义修正（P0）**：`document.setTransformationPoint` 接的是元件局部坐标，不是 plan 里的舞台坐标。v0.8–v0.9.2 直接传舞台 pivot，使实际旋转中心变成“元件中心 + plan pivot”，所以头是在绕远处画大弧而不是绕颈转。v0.9.3 现在先读 restCenter，传 `local = stagePivot - restCenter`，并新增几何检查：用实际 Rotation_Z 预测中心与 Animate 回读 x/y 比对（≤1px），再反算隐含枢轴。新增 `lib/rig.js` 与 `test/rig.test.mjs`，18/18 测试通过。修正后银丝 2026 四人重测均通过（128/130/126/126 项），秀兰头顶 y 60 帧全部 108px，最大中心预测误差 0.047px。详见 [AUTOMATION.md](docs/AUTOMATION.md) 的 v0.9.3 一节；watchmaker 旧旋转证据尚待重跑。
+
+**v0.9.4 rigHint 契约（P1）**：`partGroups[]` / `partActors[]` 可写 `rigHint: "wholeHead"`，runner 从 manifest 的 `rigHints` 解析层名与 pivot；plan 省略则自动取值，显式给出的 `layers` / `pivot` 不一致则在创建文档前直接失败。`rig-hint-smoke-xiulan` 仅用 rigHint、不写 layers/pivot，实跑 128/128 通过；删一层或改 pivot 的负例被拒。结果记录在 `result.rigContracts`。该契约只保证 plan 与 manifest 一致，不替代后面要做的接缝 QA。
 
 ## 环境要求
 

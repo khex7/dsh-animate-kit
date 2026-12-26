@@ -7,6 +7,8 @@ import {
   impliedRotationPivot,
   inversePivotTolerance,
   pointDistance,
+  resolveRigHint,
+  samePivot,
 } from '../lib/rig.js';
 
 const near = (actual, expected, tolerance = 1e-6) => {
@@ -64,4 +66,22 @@ test('inverse-pivot tolerance accounts for the small-angle lever arm', () => {
   assert.ok(inversePivotTolerance(2.8) < 3);
   assert.ok(inversePivotTolerance(0.4) > inversePivotTolerance(2.8));
   assert.ok(inversePivotTolerance(0.4) < 50);
+});
+
+test('rigHint resolves manifest part ids to runner layers and keeps the manifest pivot', () => {
+  const parts = [
+    { id: 'neck', layer: 'P08_neck' },
+    { id: 'hair_back', layer: 'P09_hair_back' },
+    { id: 'face_base', layer: 'P12_face_base' },
+  ];
+  const hints = { wholeHead: { layers: ['hair_back', 'face_base'], pivot: { x: 450, y: 286 } } };
+  assert.deepEqual(resolveRigHint(hints, 'wholeHead', parts), {
+    name: 'wholeHead',
+    layers: ['P09_hair_back', 'P12_face_base'],
+    pivot: { x: 450, y: 286 },
+  });
+  assert.throws(() => resolveRigHint(hints, 'noSuchHint', parts), /不在 manifest\.rigHints/);
+  assert.throws(() => resolveRigHint({ bad: { layers: ['no_such_part'] } }, 'bad', parts), /不存在的部件/);
+  assert.equal(samePivot({ x: 450, y: 286 }, { x: 450, y: 286 }), true);
+  assert.equal(samePivot({ x: 450, y: 286 }, { x: 450, y: 286.1 }), false);
 });

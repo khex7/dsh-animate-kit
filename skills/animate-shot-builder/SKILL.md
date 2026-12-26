@@ -81,6 +81,7 @@ whenToUse: "当用户要用 Animate 2020 自动搭时间轴或短镜头、把分
 ## v0.9 扩展：partGroups 嵌套符号群组
 
 - **真群组**：`partGroups: [{name, instanceName, layers, pivot, keyframes, eases}]`。runner 用 JSFL 把 group.layers 每层 frame1 的元素组成 selection，`document.convertToSymbol("movie clip", name, "center")`。实测 Animate 把新父 Movie Clip 放在这些被选层中**最上面**那层（可叫 host layer），其余原层变空但保留层位；总层数和顺序不变。随后对 host 的单个 symbol `setTransformationPoint`，只用一个 actor 驱动整个 parent symbol。
+- **rigHint 契约**：`partGroups[]` / `partActors[]` 可写 `rigHint: "wholeHead"`。v0.9.4 起 runner 从 manifest `rigHints` 把部件 id 映射成层名并读取 pivot；plan 省略 `layers`/`pivot` 会自动补，显式给出但和 hint 不一致时在创建文档前失败。结果记 `rigContracts`。它验证一致，不验证 hint 本身解剖正确（不要把 neck 写进 head hint）。
 - **验证嵌套**：`convertToSymbol` 后，host 层的 libraryItem 应等于 group.name；其余层 elements=0；父 symbol 内部用 JSFL 查 `item.timeline.layers[0].frames[0].elements.length` 应是子件数（watchmaker `Head_Look_Rig`=11）。只看根层不够。
 - `run_jsfl` 也可能 EBUSY（本次在 `convertToSymbol` 群组调用）；报错里的 `.jsfl` 同 stem 的 `.result.json` 若已有值（如 `groups=1; missing=`）就从磁盘恢复结果；**不要重跑 convertToSymbol**，否则会再造 symbol。
 - 真 group 后统一旋转即可；若某个部件要额外次级运动，把它留在 group 外成为独立 partActor（本轮 `P24_cap` 留外，头组 11 件在 `Head_Look_Rig` 里）。

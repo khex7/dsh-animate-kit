@@ -27,6 +27,8 @@ import {
   impliedStagePivot,
   inversePivotTolerance,
   pointDistance,
+  resolveRigHint,
+  samePivot,
 } from '../lib/rig.js';
 
 const TOOL_TIMEOUT_MS = 120_000;
@@ -230,12 +232,25 @@ async function run(planPath, options) {
     if (parts.length === 0) fail('svgParts manifest.parts 为空');
     if (new Set(parts.map((part) => part.layer)).size !== parts.length) fail('svgParts layer 名不唯一');
     for (const part of parts) if (!plan.layers.includes(part.layer)) fail(`svgParts layer 不在 plan.layers 中：${part.layer}`);
-    svgParts = { manifestPath, boundsPath, parts };
+    svgParts = { manifestPath, boundsPath, parts, manifest };
   }
   if (plan.partActors !== undefined && !Array.isArray(plan.partActors)) fail('plan.partActors 必须是数组');
   if (plan.partGroups !== undefined && !Array.isArray(plan.partGroups)) fail('plan.partGroups 必须是数组');
   const partActors = plan.partActors ?? [];
+  const rigContracts = [];
   if (partActors.length > 0 && !svgParts) fail('partActors 需要配合 svgParts 使用');
+  for (const actor of partActors) {
+    if (!actor.rigHint) continue;
+    const hint = resolveRigHint(svgParts.manifest.rigHints, actor.rigHint, svgParts.parts);
+    if (hint.layers.length !== 1) fail(`partActor rigHint "${actor.rigHint}" 必须只解析出 1 个 layer，实际 ${hint.layers.length} 个`);
+    if (actor.layer === undefined) actor.layer = hint.layers[0];
+    else if (actor.layer !== hint.layers[0]) fail(`partActor rigHint "${actor.rigHint}" 的 layer 不一致：plan=${actor.layer}, hint=${hint.layers[0]}`);
+    if (hint.pivot) {
+      if (actor.pivot === undefined) actor.pivot = { ...hint.pivot };
+      else if (!samePivot(actor.pivot, hint.pivot)) fail(`partActor rigHint "${actor.rigHint}" 的 pivot 不一致：plan=${JSON.stringify(actor.pivot)}, hint=${JSON.stringify(hint.pivot)}`);
+    }
+    rigContracts.push({ target: 'partActor', hint: hint.name, layer: actor.layer, layers: hint.layers, pivot: actor.pivot ?? null });
+  }
   if (new Set(partActors.map((actor) => actor.layer)).size !== partActors.length) fail('partActors 的 layer 必须唯一');
   for (const actor of partActors) {
     if (!svgParts?.parts.some((part) => part.layer === actor.layer)) fail(`partActor layer 不是 svgParts 部件：${actor.layer}`);
@@ -248,6 +263,16 @@ async function run(planPath, options) {
   if (new Set(partGroups.map((group) => group.name)).size !== partGroups.length) fail('partGroups.name 必须唯一');
   const groupedLayers = new Set();
   for (const group of partGroups) {
+    if (group.rigHint) {
+      const hint = resolveRigHint(svgParts.manifest.rigHints, group.rigHint, svgParts.parts);
+      if (group.layers === undefined) group.layers = hint.layers;
+      else if (JSON.stringify(group.layers) !== JSON.stringify(hint.layers)) fail(`partGroup ${group.name} 与 rigHint "${group.rigHint}" 的 layers 不一致：plan=${JSON.stringify(group.layers)}, hint=${JSON.stringify(hint.layers)}`);
+      if (hint.pivot) {
+        if (group.pivot === undefined) group.pivot = { ...hint.pivot };
+        else if (!samePivot(group.pivot, hint.pivot)) fail(`partGroup ${group.name} 与 rigHint "${group.rigHint}" 的 pivot 不一致：plan=${JSON.stringify(group.pivot)}, hint=${JSON.stringify(hint.pivot)}`);
+      }
+      rigContracts.push({ target: 'partGroup', hint: hint.name, name: group.name, layers: group.layers, pivot: group.pivot ?? null });
+    }
     if (!group.name || !group.instanceName) fail('partGroup 需要 name / instanceName');
     if (!Array.isArray(group.layers) || group.layers.length < 2) fail(`partGroup ${group.name} 至少需要 2 个 layers`);
     if (new Set(group.layers).size !== group.layers.length) fail(`partGroup ${group.name} 的 layers 有重复`);
@@ -296,6 +321,7 @@ async function run(planPath, options) {
     files: {},
     errors: [],
   };
+  result.rigContracts = rigContracts;
   const started = Date.now();
   const client = new McpStdioClient({ serverPath: options.serverPath, cwd: options.cwd ?? process.cwd() });
   let documentName = null;
