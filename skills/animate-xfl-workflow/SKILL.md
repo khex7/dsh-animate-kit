@@ -1,6 +1,6 @@
 ---
 name: animate-xfl-workflow
-description: "Animate 2020 的 XFL 骨骼检查、修订安全旋转、抽帧总览与参考帧对比工作流；与 dsh-animate-kit 的四个工具配合使用。"
+description: "Animate 2020 的 XFL 骨骼检查、多关节骨骼动画、修订安全旋转、抽帧总览与参考帧对比工作流；与 dsh-animate-kit 的五个工具配合使用。"
 whenToUse: "当用户要检查 Animate 2020 的未压缩 XFL、调整 IK pose 关节或生成新修订，或需要对 Animate 抽帧做 contact sheet 和参考帧对比时加载。"
 ---
 
@@ -11,7 +11,7 @@ whenToUse: "当用户要检查 Animate 2020 的未压缩 XFL、调整 IK pose �
 ## 先判断能不能用
 
 - XFL 必须是 Animate 2020 另存出的**未压缩 XFL 文件夹**，里面应有 `DOMDocument.xml`。`.fla` 不能直接用这个工具集读取；让用户先在 Animate 中另存为未压缩 XFL。
-- 骨骼工具只处理 `animationType="IK pose"` 的 armature；一次指定一个 `layer` 和一个 `node`，该层必须恰好有一个 `IKTree`。
+- 骨骼工具只处理 `animationType="IK pose"` 的 armature；`an_xfl_rotate_joint` 一次指定一个 `layer` 和一个 `node`，`an_xfl_animate_bones` 在同一 `layer` 写多条关节轨道；该层必须恰好有一个 `IKTree`。
 - 质检工具需要真实 PNG 文件；可以用 Animate MCP 的 `capture_frame` 获取。缺文件就说明缺素材，不编造。
 
 ## 流程 A：检查骨骼并试一个新姿势
@@ -29,7 +29,17 @@ whenToUse: "当用户要检查 Animate 2020 的未压缩 XFL、调整 IK pose �
 5. 成功后把 `openPath` 在 Animate 2020 中打开，让 Animate 重新计算并渲染。**只看 XFL 写入成功不等于已验证画面**；在打开并检查之前，把它称为待验证修订。
 6. 若有 `warnings`（例如角度越出约束），如实报告。工具不会阻止越界旋转，也不保证越界后在 Animate 中的表现。
 
-## 流程 B：抽帧质检
+## 流程 B：多关节骨骼动画
+
+1. 先用 `an_xfl_inspect` 确认已有 IK 骨架的 layer、各 joint 的 name、采样数（`angleArray` 项数）与约束。它必须是 Animate 原生 Bone 工具搭好的 XFL rig；插件不会从零建骨。
+2. 调用 `an_xfl_animate_bones({ source, output, layer, tracks:[{ node:"...", rotationDegSeries:[...] }, ...] })`。
+   - 每条轨道必须且只能给 `rotationDegSeries`（度）或 `rotationRadSeries`（弧度），长度等于该关节的 angleArray 采样数；同一关节不能重复。
+   - 角度是**增量**，不是绝对目标；每个 joint 用 inspect 的 `sampleAnglesDeg` 校对。通常第一条和最后一条放 0，让首尾回到原姿态（也可用 `includeInitialPose` 调整）。
+   - 所有轨道写进一个 output；源不改，output 必须不存在。返回值含 `trackCount` / `sampleCount` / per-track delta 范围与 warnings。
+3. 在 Animate 2020 打开 `openPath` 重算，实际抽帧后看 contact sheet / before-after；只看 XFL 写入成功不算完成。采样索引不是秒数，手动搭好的短 rig 不会因此自动变成 10 秒。
+4. 汇报：用了哪些 joints、每轨 delta 范围、warnings、抽帧变化结论，并说明前提是“已有 XFL IK rig”。
+
+## 流程 C：抽帧质检
 
 1. 获取真实抽帧路径。若用 animate-mcp 的 `capture_frame`，保留原路径和帧号，不要把其他图冒充抽帧。
 2. 总览：`an_contact_sheet({ paths, output, columns?, tileWidth?, labels? })`。

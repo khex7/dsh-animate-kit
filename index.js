@@ -1,4 +1,4 @@
-import { inspectXfl, rotateJoint } from './lib/xfl.js';
+import { inspectXfl, rotateJoint, animateBones } from './lib/xfl.js';
 import { buildContactSheet, buildCompareSheet } from './lib/raster.js';
 import { registerEmbeddedSkills } from './lib/skill.js';
 
@@ -84,6 +84,69 @@ export const rotateTool = {
   async execute(args, execution) {
     execution?.signal?.throwIfAborted();
     return rotateJoint(args);
+  },
+};
+
+export const boneAnimationTool = {
+  name: 'an_xfl_animate_bones',
+  description:
+    '给已有的 XFL IK 骨架一次写入多关节逐采样旋转序列，输出一个新的骨骼动画 XFL 修订。适合：在 Animate 用 Bone 工具搭好 rig 后，让肩、肘、腕等关节在多条轨道上一起运动。每条 track 给 node + rotationDegSeries（度）或 rotationRadSeries（弧度），序列长度须等于该关节 angleArray 的采样数；可用 includeInitialPose 控制首帧基础矩阵。源 XFL 不改，output 必须是新文件夹，所有关节只产生一个最终修订。它是多关节正向姿势驱动（FK式）——不是自动建骨、不是 IK 目标反解；完成后仍要在 Animate 2020 打开重算并抽帧验收。',
+  parameters: {
+    type: 'object',
+    properties: {
+      source: {
+        type: 'string',
+        description: '源 XFL 的绝对路径（文件夹、DOMDocument.xml 或 .xfl 标记文件）；不会被修改。',
+      },
+      output: {
+        type: 'string',
+        description: '新 XFL 修订的文件夹绝对路径，必须不存在。',
+      },
+      layer: {
+        type: 'string',
+        description: 'IK pose 层的名字（用 an_xfl_inspect 查）。该层必须恰好有一个 IKTree。',
+      },
+      tracks: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 64,
+        items: {
+          type: 'object',
+          properties: {
+            node: { type: 'string', description: '关节 name（用 an_xfl_inspect 查，不是 boneName）。' },
+            rotationDegSeries: {
+              type: 'array',
+              items: { type: 'number' },
+              description: '逐采样角度增量（度）；与 rotationRadSeries 二选一。长度须等于 angleArray 的采样数。',
+            },
+            rotationRadSeries: {
+              type: 'array',
+              items: { type: 'number' },
+              description: '逐采样角度增量（弧度）；与 rotationDegSeries 二选一。',
+            },
+            includeInitialPose: {
+              type: 'boolean',
+              description: '可选：是否把首采样增量同步到第 1 帧基础 matrix。默认跟随顶层 includeInitialPose 或 true。',
+            },
+          },
+          required: ['node'],
+          additionalProperties: false,
+        },
+        description: '多关节轨道。每个关节一条；同一关节不能重复，否则报错。',
+      },
+      includeInitialPose: {
+        type: 'boolean',
+        description: '所有 tracks 的默认：是否把首采样增量同步到第 1 帧基础 matrix；默认 true。',
+      },
+    },
+    required: ['source', 'output', 'layer', 'tracks'],
+    additionalProperties: false,
+  },
+  output: jsonOutput,
+  isConcurrencySafe: () => false,
+  async execute(args, execution) {
+    execution?.signal?.throwIfAborted();
+    return animateBones(args);
   },
 };
 
@@ -204,6 +267,7 @@ export function apply(ctx) {
     const disposers = [
       ctx.tools.register(inspectTool),
       ctx.tools.register(rotateTool),
+      ctx.tools.register(boneAnimationTool),
       ctx.tools.register(contactSheetTool),
       ctx.tools.register(compareFramesTool),
     ];

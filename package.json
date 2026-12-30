@@ -1,8 +1,8 @@
 {
   "name": "dsh-animate-kit",
-  "version": "0.9.4",
+  "version": "0.10.1",
   "type": "module",
-  "description": "为 DeepSeek Harness 提供 Animate 2020 的 XFL 骨骼、抽帧质检与自动搭镜头工作流：四个工具加 animate-xfl-workflow、animate-shot-builder 两个内置技能。",
+  "description": "为 DeepSeek Harness 提供 Animate 2020 的 XFL 多关节骨骼动画、抽帧质检与自动搭镜头工作流：五个工具加 animate-xfl-workflow、animate-shot-builder 两个内置技能。",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "shot": "node scripts/shot-runner.mjs"
@@ -50,7 +50,7 @@
     "pngjs": "7.0.0"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

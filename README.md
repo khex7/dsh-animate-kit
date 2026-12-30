@@ -8,12 +8,15 @@ npm 包：[dsh-animate-kit](https://www.npmjs.com/package/dsh-animate-kit)
 
 ## 功能
 
-v0.9.4 提供四个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
+> v0.10.1：兼容声明更新到 DSH `^0.4.0-rc.1`；工具和技能内容与 v0.10.0 相同。仍在 DSH 0.3 上使用时请选 v0.10.0。详见 [docs/V0101-DSH04-COMPAT.md](docs/V0101-DSH04-COMPAT.md)。
+
+v0.10.1 提供五个面向模型的工具、两个内置技能和一个支持多角色、属性补间、逐帧序列、SVG 拆件角色与嵌套符号群组的自动镜头 runner：
 
 | 工具 | 用途 |
 |---|---|
 | `an_xfl_inspect` | 只读查看未压缩 XFL 中的 IK pose 层、关节链、绑定的元件实例、旋转约束、State 值和逐帧角度采样。 |
 | `an_xfl_rotate_joint` | 把 XFL 复制到新的输出文件夹，并旋转一个 IK 关节的整棵子树。源 XFL 不会被修改。 |
+| `an_xfl_animate_bones` | **多关节骨骼动画**：对已有 XFL IK 骨架的多条关节轨道（度或弧度逐采样序列）一次写入，输出一个新的 XFL 动画修订。 |
 | `an_contact_sheet` | 把一组抽帧 PNG 拼成带帧标签的 PNG contact sheet，方便快速做视觉检查。 |
 | `an_compare_frames` | 逐像素比较参考帧与当前帧，输出 REFERENCE / CURRENT / DIFFERENCE 对比图和 `.metrics.json` 报告。 |
 
@@ -23,7 +26,7 @@ v0.9.4 提供四个面向模型的工具、两个内置技能和一个支持多�
 
 插件加载时会通过 DSH 的 skill 注册表注册一个随包技能（源文件 `skills/animate-xfl-workflow/SKILL.md`）。它告诉模型：先 `an_xfl_inspect` 再选择 `layer`/`node`，旋转必须写到新的 XFL 修订，之后让 Animate 重算并抽帧，再用 contact sheet 与像素对比检查；它还列出了限制、边界和不要夸大的验证说法。
 
-skill 是模型按需加载的说明，不是执行器——真正的操作仍由四个工具完成。模型可自动加载它，也可以用 `/animate-xfl-workflow` 显式调用。若当前部署没有 skills 服务，插件仍会正常注册四个工具，只是这个技能不会被注册。
+skill 是模型按需加载的说明，不是执行器——真正的操作仍由五个工具完成。模型可自动加载它，也可以用 `/animate-xfl-workflow` 显式调用。若当前部署没有 skills 服务，插件仍会正常注册五个工具，只是这个技能不会被注册。
 
 ### 内置技能 `animate-shot-builder`
 
@@ -64,6 +67,8 @@ v0.9 增加 `partGroups`：把多个部件层真正转换成一个父 Movie Clip
 
 **v0.9.4 rigHint 契约（P1）**：`partGroups[]` / `partActors[]` 可写 `rigHint: "wholeHead"`，runner 从 manifest 的 `rigHints` 解析层名与 pivot；plan 省略则自动取值，显式给出的 `layers` / `pivot` 不一致则在创建文档前直接失败。`rig-hint-smoke-xiulan` 仅用 rigHint、不写 layers/pivot，实跑 128/128 通过；删一层或改 pivot 的负例被拒。结果记录在 `result.rigContracts`。该契约只保证 plan 与 manifest 一致，不替代后面要做的接缝 QA。
 
+**v0.10.0 多关节骨骼动画（P0）**：新增 `an_xfl_animate_bones`，一次给已有 IK 骨架写多条关节轨道，输出**一个**新 XFL 修订（不是每个关节一个临时文件）。monkey 样例的 `骨架_35` 用 `ikNode_95`（肩）、`ikNode_94`（肘/臂段）、`ikNode_96`（手）三条轨共 10 个采样跑通；Animate 2020 实际打开重算并抽 15 帧：F5 相对原始版改变 2233 像素 / 1.015%，F9 改变 1851 像素 / 0.841%，F1 与 F13 逐像素不变；0 warnings。**前提与边界：骨架 rig 要在 Animate 中用 Bone 工具先搭好；这是多关节正向姿势驱动，不是自动建骨，不是 IK 目标反解。** 验证记录见 [docs/V010-BONE-ANIMATION.md](docs/V010-BONE-ANIMATION.md)。
+
 ## 环境要求
 
 - XFL 工具：**未压缩的 Animate 2020 XFL** 文件夹（文件 → 另存为 → 未压缩 XFL）。不直接读取 FLA。
@@ -85,14 +90,15 @@ cd dsh-animate-kit
 pnpm install --ignore-scripts
 ```
 
-然后在 DSH 桌面端使用 **插件 → 添加插件** 选择克隆下来的文件夹，或把这个目录作为 `target` 调用 bundle 安装器。本地目录安装不会自动更新；要获取新版本，需要重新安装或替换文件夹。安装后新回合可以使用这四个工具。运行时依赖是 `@xmldom/xmldom` 和 `pngjs`。
+然后在 DSH 桌面端使用 **插件 → 添加插件** 选择克隆下来的文件夹，或把这个目录作为 `target` 调用 bundle 安装器。本地目录安装不会自动更新；要获取新版本，需要重新安装或替换文件夹。安装后新回合可以使用这五个工具。运行时依赖是 `@xmldom/xmldom` 和 `pngjs`。
 
 ## XFL 骨骼工作流
 
 1. 在 Animate 2020 中把 FLA 另存为未压缩 XFL 文件夹。
 2. 用 XFL 文件夹、其中的 `DOMDocument.xml` 或 `.xfl` 标记文件调用 `an_xfl_inspect`。
 3. 用检查结果里的 `layer` 和 `node` 调用 `an_xfl_rotate_joint`。
-4. 在 Animate 2020 中打开结果里的 `openPath`。Animate 会重新计算并显示修改后的姿态；如果想保存重新计算后的矩阵，在 Animate 中保存。
+4. 要做一个多关节动作，用 `an_xfl_animate_bones` 给同一 `layer` 下多个 `node` 各传一条 `rotationDegSeries` / `rotationRadSeries`（同一采样数）。
+5. 在 Animate 2020 中打开结果里的 `openPath`。Animate 会重新计算并显示修改后的姿态；如果想保存重新计算后的矩阵，在 Animate 中保存。
 
 ### `an_xfl_inspect`
 
@@ -111,6 +117,20 @@ pnpm install --ignore-scripts
 | `includeInitialPose` | 默认 `true`：把第一个采样的增量也应用到第 1 帧的 `DOMSymbolInstance` 基础矩阵。设为 `false` 可保持首帧姿态不变，或在 series 开头放 `0`。 |
 
 它会修改目标及后代的 `angleArray`，按采样围绕目标枢轴旋转后代的 `xArray` / `yArray`，按 `poseLocations` 更新目标 State 角度，并可选地旋转子树的基础矩阵。写入前会复制源目录树；已存在的输出会被拒绝；复制出来的 `.xfl` 标记会按新文件夹名重命名。
+
+### `an_xfl_animate_bones`（v0.10.0）
+
+| 参数 | 含义 |
+|---|---|
+| `source` | 已有 XFL IK rig 的源路径。不会被修改。 |
+| `output` | 新的 XFL 修订文件夹；必须不存在。多个关节共用这一个修订。 |
+| `layer` | 同一个 IK pose 层名（该层恰好一个 IKTree）。 |
+| `tracks` | 1–64 条 `{ node, rotationDegSeries | rotationRadSeries, includeInitialPose? }`；每个关节一条，不能重复。 |
+| `includeInitialPose` | 所有轨道的默认；默认 `true`，把首采样增量同步到第 1 帧基础矩阵。 |
+
+每个轨道的角度序列长度必须等于该关节 `angleArray` 的采样数；这里是采样索引而不是秒/帧时间轴。可只给度的 `rotationDegSeries`（更易读）或弧度的 `rotationRadSeries`。返回值含 `trackCount`、`sampleCount`、每轨 `deltaDegRange`、`movedJoints`、`warnings`；`openPath` 要在 Animate 2020 打开重算后抽帧验收。
+
+**它可以做的**：给已经在 Animate 里绑好骨骼的符号/形状 rig 编排多关节动作（例如肩、肘、腕同时运动），一条调用出一个完整 XFL，避免人工重复旋转多次。**不能做的**：从零创建骨骼 rig、IK 目标反解、自动把普通拆件图变成骨骼绑定；这些仍属 Animate 原生 Bone 工具或尚未验证的范围。动画是采样序列驱动，不能靠它自动把时长扩展到 10 秒/240 帧。
 
 ## 抽帧质检工作流
 

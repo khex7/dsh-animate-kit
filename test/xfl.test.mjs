@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DOMParser } from '@xmldom/xmldom';
-import { inspectXfl, rotateJoint } from '../lib/xfl.js';
+import { inspectXfl, rotateJoint, animateBones } from '../lib/xfl.js';
 
 // Synthetic fixture: no third-party artwork or sample FLA is shipped here.
 function fixtureXml() {
@@ -215,6 +215,91 @@ test('invalid edits fail without writing and constraint violations warn', () => 
       () => rotateJoint({ source, output, layer: 'rig', node: 'b1', rotationRad: 0.1 }),
       /output 已存在/,
     );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an_xfl_animate_bones drives a parent and child joint into ONE revision', () => {
+  const { tmp, source } = makeFixture();
+  const output = path.join(tmp, 'multi-joint-animation');
+  const sequential = path.join(tmp, 'sequential-reference');
+  try {
+    const beforeHash = sha256(path.join(source, 'DOMDocument.xml'));
+    const baseline = inspectXfl(source, { includeArrays: true });
+    const oldRoot = baseline.armatures[0].roots[0];
+    const oldChild = oldRoot.children[0];
+    const rootDeg = [0, 8, 14];
+    const childDeg = [0, -12, -5];
+    const rootRad = rootDeg.map((v) => v * Math.PI / 180);
+    const childRad = childDeg.map((v) => v * Math.PI / 180);
+
+    const result = animateBones({
+      source,
+      output,
+      layer: 'rig',
+      tracks: [
+        { node: 'b1', rotationDegSeries: rootDeg },
+        { node: 'b2', rotationRadSeries: childRad },
+      ],
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.trackCount, 2);
+    assert.equal(result.sampleCount, 3);
+    assert.equal(result.tracks[0].inputUnit, 'deg');
+    assert.equal(result.tracks[1].inputUnit, 'rad');
+    assert.equal(fs.existsSync(path.join(output, 'multi-joint-animation.xfl')), true);
+    assert.equal(sha256(path.join(source, 'DOMDocument.xml')), beforeHash);
+
+    // A sequential pair of old rotateJoint calls is the reference for this composition.
+    rotateJoint({ source, output: sequential, layer: 'rig', node: 'b1', rotationRadSeries: rootRad });
+    rotateJoint({ source: sequential, output: path.join(tmp, 'sequential-step2'), layer: 'rig', node: 'b2', rotationRadSeries: childRad });
+    const after = inspectXfl(output, { includeArrays: true });
+    const ref = inspectXfl(path.join(tmp, 'sequential-step2'), { includeArrays: true });
+    assert.deepEqual(after.armatures, ref.armatures);
+
+    const root = after.armatures[0].roots[0];
+    const child = root.children[0];
+    for (let i = 0; i < 3; i++) {
+      assert.ok(Math.abs(root.sampleAnglesRad[i] - oldRoot.sampleAnglesRad[i] - rootRad[i]) < 1e-8);
+      assert.ok(Math.abs(child.sampleAnglesRad[i] - (oldChild.sampleAnglesRad[i] + rootRad[i] + childRad[i])) < 1e-7);
+    }
+    assert.equal(after.document.sha256 === baseline.document.sha256, false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an_xfl_animate_bones rejects malformed tracks and leaves no output behind', () => {
+  const { tmp, source } = makeFixture();
+  const output = path.join(tmp, 'bad-multi');
+  try {
+    assert.throws(
+      () => animateBones({ source, output, layer: 'rig', tracks: [] }),
+      /至少一条/,
+    );
+    assert.throws(
+      () => animateBones({
+        source, output, layer: 'rig',
+        tracks: [{ node: 'b1', rotationDegSeries: [0, 1, 2], rotationRadSeries: [0, 0.1, 0.2] }],
+      }),
+      /必须且只能提供/,
+    );
+    assert.throws(
+      () => animateBones({
+        source, output, layer: 'rig',
+        tracks: [{ node: 'b1', rotationDegSeries: [0, 1, 2] }, { node: 'b1', rotationDegSeries: [0, 0, 0] }],
+      }),
+      /重复关节/,
+    );
+    assert.throws(
+      () => animateBones({
+        source, output, layer: 'rig',
+        tracks: [{ node: 'b1', rotationDegSeries: [0, 1] }],
+      }),
+      /失败/,
+    );
+    assert.equal(fs.existsSync(output), false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
